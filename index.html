@@ -176,6 +176,14 @@ dialog::backdrop{background:#0009}
 #imake{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#icode{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;align-self:center}
 #iadd{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#iadd input[type=color]{padding:2px;min-height:44px}
 @media(max-width:999px){nav button{font-size:10.5px;letter-spacing:-.2px}}
+#hlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.hc{display:block;width:100%;padding:0;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--head)}
+.hc:hover,.hc:focus-visible{border-color:var(--go)}.hc img,.hc .none{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--sunk)}
+.hc .none{display:grid;place-items:center;color:var(--dim);font-size:13px}.hc div{padding:8px 10px 10px}
+.hc b,.hc small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hc b{font-size:14px}.hc small{color:var(--dim);font-size:13px;margin-top:4px;font-weight:400}
+.hc .hf{display:flex;justify-content:space-between;gap:8px}.hc .hf span{flex:none}.hc em{font-style:normal;font-weight:650;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}.hc em.ok{color:var(--go)}.hc em.bad{color:var(--bad)}
+#hd{width:min(760px,calc(100vw - 24px))}.hdh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}.hdh h2{margin:0;overflow-wrap:anywhere}.hdh button{width:auto;padding:6px 14px;flex:none}
+@media(max-width:560px){#hlist{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hc .hf{flex-wrap:wrap;gap:0 8px}}
 #hq{margin-bottom:10px}.is.hs summary{grid-template-columns:48px minmax(0,1fr) auto}.is.hs summary b{color:var(--dim)}.hs .bad{color:var(--warn)}
 .hb{padding:4px 0 16px;display:grid;gap:12px}.hb img{display:block;width:100%;max-width:760px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
 .hb h3{margin:0 0 6px;font-size:14px}.hb dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.hb dt{color:var(--dim);font-size:13px}.hb dd{margin:0;font-weight:650}
@@ -624,18 +632,23 @@ async function hisOpen(m,b){const was=b.textContent;b.disabled=true;b.textConten
   catch(x){toast('The file cannot be read from the PC')}b.disabled=false;b.textContent=was}
 function hisDraw(){if(!HIS)return;const q=$('hq').value.trim().toLowerCase(),rows=HIS.filter(h=>!q||[h.title,h.date,h.spools,h.status,h.folder].join(' ').toLowerCase().includes(q));
   $('htot').textContent=rows.length+' of '+HIS.length;$('hmsg').textContent=rows.length?'':HIS.length?'No print matches.':'No print is logged yet.';
-  const pic=(t,alt)=>el('img',{alt,loading:'lazy',data:{src:'/api/history/file/'+t}}),dd=(t,v)=>v==null||v===''?[]:[el('div',{},el('dt',{textContent:t}),el('dd',{textContent:String(v)}))];
-  $('hlist').replaceChildren(...rows.map(h=>el('details',{className:'is hs'},
-    el('summary',{},el('b',{textContent:'#'+h.n}),el('span',{className:'nm'},h.title,el('small',{className:/fail/i.test(h.status)?'bad':'',textContent:h.date+' · '+h.status})),
-      el('span',{className:'lf'},h.grams==null?'':h.grams+' g',el('small',{textContent:h.hours==null?'':h.hours+' h'}))),
+  const st=/fail|cancel|stop|abort/i,ok=/finish|success|done/i;
+  $('hlist').replaceChildren(...rows.map(h=>el('button',{className:'hc',type:'button',onclick:()=>hisShow(h)},
+    h.photo||h.card?el('img',{alt:(h.photo?'Camera photo at the end of ':'Summary page of ')+h.title,loading:'lazy',src:'/api/history/file/'+(h.photo||h.card)}):el('span',{className:'none',textContent:'No photo'}),
+    el('div',{},el('b',{textContent:h.title}),
+      el('small',{textContent:[h.hours==null?'':h.hours+' h',h.grams==null?'':h.grams+' g',h.spools].filter(Boolean).join(' · ')||'\u00a0'}),
+      el('small',{className:'hf'},el('span',{textContent:'#'+h.n+' · '+h.date}),el('em',{className:st.test(h.status)?'bad':ok.test(h.status)?'ok':'',textContent:h.status||''}))))))}
+function hisShow(h){let d=$('hd');if(!d){d=el('dialog',{id:'hd'});document.body.append(d);d.onclick=e=>{if(e.target==d)d.close()}}
+  const pic=(t,alt)=>el('img',{alt,src:'/api/history/file/'+t}),dd=(t,v)=>v==null||v===''?[]:[el('div',{},el('dt',{textContent:t}),el('dd',{textContent:String(v)}))];
+  d.replaceChildren(el('div',{className:'hdh'},el('h2',{textContent:'#'+h.n+' '+h.title}),el('button',{type:'button',textContent:'Close',onclick:()=>d.close()})),
     el('div',{className:'hb'},
-      ...(h.card?[el('div',{},el('h3',{textContent:'Summary page'}),pic(h.card,'Summary page of '+h.title))]:
-        [el('dl',{},...dd('Filament',h.grams==null?null:h.grams+' g'),...dd('Spools',h.spools),...dd('Print time',h.hours==null?null:h.hours+' h'),...dd('Electricity (est.)',h.kwh==null?null:h.kwh+' kWh'+(h.power_thb==null?'':' · ฿'+h.power_thb)))]),
+      el('dl',{},...dd('Date',h.date),...dd('Result',h.status),...dd('Filament',h.grams==null?null:h.grams+' g'),...dd('Spools',h.spools),...dd('Print time',h.hours==null?null:h.hours+' h'),...dd('Electricity (est.)',h.kwh==null?null:h.kwh+' kWh'+(h.power_thb==null?'':' · ฿'+h.power_thb))),
       ...(h.photo?[el('div',{},el('h3',{textContent:'Last photo from the printer camera'}),pic(h.photo,'Printer camera photo at the end of '+h.title))]:[el('p',{className:'dim',textContent:'No camera photo is kept for this print.'})]),
+      ...(h.card?[el('div',{},el('h3',{textContent:'Summary page'}),pic(h.card,'Summary page of '+h.title))]:[]),
       el('div',{},el('h3',{textContent:'Model files'+(h.folder?' · '+h.folder:'')}),...(h.models.length?h.models.map(m=>el('div',{className:'hm'},
-        el('span',{},m.name,el('small',{textContent:m.mb+' MB'})),el('button',{textContent:m.sliced?'Open in Preview':'Open in Prepare',onclick:e=>hisOpen(m,e.target)}))):
-        [el('p',{className:'dim',textContent:'No model file is kept for this print.'})]))))));
-  all('#hlist details').forEach(d=>d.ontoggle=()=>{if(d.open)d.querySelectorAll('img[data-src]').forEach(i=>{if(!i.src)i.src=i.dataset.src})})}
+        el('span',{},m.name,el('small',{textContent:m.mb+' MB'})),el('button',{type:'button',textContent:m.sliced?'Open in Preview':'Open in Prepare',onclick:async e=>{await hisOpen(m,e.target);d.close()}}))):
+        [el('p',{className:'dim',textContent:'No model file is kept for this print.'})]))));
+  d.showModal()}
 $('hq').oninput=hisDraw;
 function invDraw(){if(!INV)return;const q=$('iq').value.trim().toLowerCase(),pre={PLA:'PLA',PETG:'PET',TPU:'TPU',ASA:'ASA'}[ifil]||'';
   const rows=INV.spools.filter(s=>(!pre||s.code.startsWith(pre))&&(!q||[s.code,s.brand,s.material,s.colour,s.where,s.status].join(' ').toLowerCase().includes(q)));
