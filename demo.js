@@ -51,7 +51,7 @@ const REC=()=>NAMES.slice(0,6).map((t,i)=>({name:t,at:day(i)+' 1'+i+':30',hours:
 const MOD=q=>({ok:true,total:16,page:0,items:['Articulated dragon','Stackable bins','Headphone stand','Cable organiser','Self-watering pot','Phone dock','Fidget cube','Wall hook set','Lamp shade','Pen holder','Soap dish','Keychain tag','Spool holder','Drawer box','Card case','Bag clip']
   .filter(t=>!q||t.toLowerCase().includes(q.toLowerCase())).map((t,i)=>({id:1000+i,title:t+' (demo)',cover:'/api/demo/cover/'+i,by:'Demo maker '+(i%5+1),likes:120+i*37,downloads:400+i*91,prints:90+i*23,url:'https://makerworld.com/'}))});
 const CH={busy:false,note:'',live:'',material:'PLA',log:[]};
-function chat(t){CH.log.push({who:'you',text:t||'(attachment)',at:Date.now()/1000|0});CH.busy=true;CH.note='The Machine Spirit is thinking';
+function chat(t){CH.log.push({who:'you',text:t||'(attachment)',at:Date.now()/1000|0});CH.busy=true;CH.note='Printer Spirit is thinking';
   const s=status(),ans=/camera|photo|picture|กล้อง|รูป|ภาพ/i.test(t)?'Here is the bed right now: one part in the middle, nothing loose. (Demo: the picture is drawn, not from a camera.)':
     /ams|filament|เส้น/i.test(t)?'AMS now: A1 PLA blue (in the nozzle), A2 PLA white, A3 PETG red, A4 PLA black. Humidity 22 %.':
     'Demo_Benchy_PLA is at '+s.percent+' %, layer '+s.layer+', about '+s.remaining_min+' min left (done about '+s.eta+'). Nozzle 220 °C, bed 55 °C, no warnings. This is the demo: the answer is made up in your browser.';

@@ -19,8 +19,8 @@ browser with made-up data. The pictures below are from that demo.
 | ![Preview](docs/preview.jpg) | ![Device](docs/device.jpg) |
 | **Inventory**: next spool code per material, add a spool, all spools | **History**: every logged print, last camera photo, model files |
 | ![Inventory](docs/inventory.jpg) | ![History](docs/history.jpg) |
-| **Settings**: printer options, automatic AMS drying, dark mode | **Machine Spirit**: chat with Hermes about the printer; takes links, files and pictures |
-| ![Settings](docs/settings.jpg) | ![Machine Spirit](docs/machine-spirit.jpg) |
+| **Settings**: printer options, automatic AMS drying, dark mode | **Printer Spirit**: chat with Hermes about the printer; takes links, files and pictures |
+| ![Settings](docs/settings.jpg) | ![Printer Spirit](docs/machine-spirit.jpg) |
 
 ## What is not in this repository
 

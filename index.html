@@ -270,7 +270,7 @@ dialog::backdrop{background:#0009}
       <button role="tab" data-tab="watch">Device</button><button role="tab" data-tab="control">Control</button>
       <button role="tab" data-tab="filament">AMS</button><button role="tab" data-tab="inventory" aria-label="Inventory"><span class="w-only">Inventory</span><span class="n-only">Stock</span></button><button role="tab" data-tab="history">History</button><button role="tab" data-tab="settings">Settings</button>
     </nav>
-    <button id="talk" aria-label="Talk to the Printer's Machine Spirit"><span class="w-only">Talk to the Printer's </span>Machine Spirit</button>
+    <button id="talk" aria-label="Printer Spirit">Printer Spirit</button>
     <span class="cn"><span id="dot"></span><span id="conn"></span></span></header>
   <main>
   <div class="note" id="alert" role="alert" hidden></div>
@@ -446,7 +446,7 @@ dialog::backdrop{background:#0009}
   <label>Finished by<input type="time" id="sdwt" value="08:00"></label>
   <div id="sdmsg" role="status"></div>
   <div class="row"><button id="sdno">Cancel</button><button id="sdchk">Check only</button><button id="sdwk">Wake Up &amp; Ready</button><button id="sdgo" class="main">Send</button></div></dialog>
-<dialog id="chat" aria-labelledby="ctitle"><div id="chead"><h2 id="ctitle">Talk to the Printer's Machine Spirit</h2><button id="cclose">Close</button></div>
+<dialog id="chat" aria-labelledby="ctitle"><div id="chead"><h2 id="ctitle">Printer Spirit</h2><button id="cclose">Close</button></div>
   <div id="clog" role="log" aria-live="polite"></div>
   <div id="cq"><button>How is the print going?</button><button>What is in the AMS?</button><button>Any problem right now?</button></div>
   <div id="catt" hidden><span id="cattn"></span><button id="cattx" aria-label="Remove the attachment">Remove</button></div>
@@ -939,7 +939,7 @@ async function chatLoad(){clearTimeout(ct);let j;try{j=await getj('/api/chat')}c
   cmat=j.material||'PLA';const key=j.log.length+':'+j.busy+':'+(j.note||'')+':'+(j.live||'').length;if(key!==cn){cn=key;const box=$('clog');
     box.replaceChildren(...(j.log.length?[]:[el('div',{className:'cm wait',textContent:'Ask anything about the printer: progress, time left, temperatures, what is in the AMS, an error code. Or paste a model link (MakerWorld, or a direct .stl / .3mf file), or attach a model file with +: you get what the AMS holds, whether it fits, time, filament and colour changes. Ask for a camera picture, or attach a photo to have it looked at. Answers come from Hermes on the PC and take up to a minute. To pause, stop or send a print, use the buttons on the page.'})]),
       ...j.log.flatMap(m=>[...(m.card?[chatCard(m.card)]:[]),el('div',{className:'cm '+(m.who=='you'?'you':m.bad?'bad':''),textContent:m.text})]),
-      ...(j.busy?[el('div',{className:'cm step',textContent:(j.note||'The Machine Spirit is thinking')+' …'}),...(j.live?[el('div',{className:'cm',textContent:j.live})]:[])]:[]));box.scrollTop=box.scrollHeight}
+      ...(j.busy?[el('div',{className:'cm step',textContent:(j.note||'Printer Spirit is thinking')+' …'}),...(j.live?[el('div',{className:'cm',textContent:j.live})]:[])]:[]));box.scrollTop=box.scrollHeight}
   for(const b of all('#cform button,#cq button'))b.disabled=j.busy;
   if(j.busy&&$('chat').open)ct=setTimeout(chatLoad,900)}
 let catt=null,cmat='PLA';

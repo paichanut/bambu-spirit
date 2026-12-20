@@ -633,7 +633,7 @@ class Chat:
                         final = str(e.get('text') or '') if not e.get('exit_code') else None
                     elif kind != 'system':        # anything else Hermes reports while working (a tool, a thought): shown as a step
                         step = str(e.get('text') or e.get('name') or e.get('subtype') or kind)[:120]
-                        self._say('The Machine Spirit: %s' % _plain(step))
+                        self._say('Printer Spirit: %s' % _plain(step))
                 p.wait(timeout=20)
             finally:
                 kill.cancel()
@@ -659,7 +659,7 @@ class Chat:
                 if sorry:
                     raise _Sorry(sorry)
                 facts = '%s\n\nModel facts: %s\n\n' % (self.LINK, json.dumps(f, ensure_ascii=False))
-                self._say('The Machine Spirit is reading the result')
+                self._say('Printer Spirit is reading the result')
             pic = None
             if job and not link:                  # a model file the user attached in the chat
                 ams = [a for a in (status.get('ams') or []) if a.get('type')]
@@ -669,12 +669,12 @@ class Chat:
                     raise _Sorry(sorry)
                 facts = '%s\n\nModel facts: %s\n\n' % (self.LINK.replace('sent a link to a 3D model', 'attached a 3D model file'),
                                                       json.dumps(f, ensure_ascii=False))
-                self._say('The Machine Spirit is reading the result')
+                self._say('Printer Spirit is reading the result')
             elif image:                           # a picture the user attached
                 with self.lock:
                     pic = self.pics.get(image)
                 facts = 'The user attached a picture; it is given to you with this question. Say what you see that matters for the printer or the print.\n\n'
-                self._say('The Machine Spirit is looking at your picture')
+                self._say('Printer Spirit is looking at your picture')
             elif not link and self.CAM.search(text):      # asked for the camera: the frame goes back to the chat and in front of Hermes
                 self._say('Taking a camera picture')
                 try:
@@ -688,14 +688,14 @@ class Chat:
                     card = {'photo': self.keep_pic(frame, 'image/jpeg'), 'title': 'Camera, ' + time.strftime('%H:%M:%S')}
                     facts = ('The picture given to you is the printer camera right now; the page shows the same picture to the user above '
                              'your answer. Say in a line or two what you see on the bed.\n\n')
-                    self._say('The Machine Spirit is looking at the camera picture')
+                    self._say('Printer Spirit is looking at the camera picture')
                 else:
                     facts = 'The camera gave no picture just now; say so.\n\n'
             prompt = '%s\n\nPrinter status: %s\n\n%s%sQuestion: %s\n' % (
                 self.RULES, json.dumps(status, ensure_ascii=False), facts, ('Earlier in this chat:\n' + talk + '\n') if talk else '', text)
             out = self._hermes(exe, prompt, pic)
             if out is None and pic:               # no answer with the picture: once more without it
-                self._say('The Machine Spirit is thinking')
+                self._say('Printer Spirit is thinking')
                 out = self._hermes(exe, prompt + '\n(The picture could not be given to you, but the user sees it above your answer; answer from the status.)\n', None)
             if out is None:
                 out, bad = 'Hermes did not answer. Try again in a moment.', True
@@ -1386,6 +1386,88 @@ class Wake:
             w.update(state='failed', note=str(a.get('msg') or '')[-300:])
             self._tell('⚠️ Wake Up & Ready: %s could NOT be started in time: %s' % (j['name'], str(a.get('msg') or '')[-200:]))
         JOBS._save(j)
+
+
+class FirstLayer:
+    """Printer Spirit watches the first layer of every print. Once the printer reports layer 2 to 6 of a print, this takes
+    one camera picture, asks Hermes whether the first layer is stuck to the plate, and puts picture and answer in the chat.
+    A PROBLEM also goes to Telegram. It only looks and tells: it never pauses, stops or changes the print.
+    HANDY_WAKE_TEST=1: no Telegram; with HANDY_FL_FORCE=1 as well, one check runs at once whatever the printer does."""
+    TEST = os.environ.get('HANDY_WAKE_TEST') == '1'
+    ASK = ('You are the Printer Spirit of a Bambu Lab P2S. The picture is the printer camera right after the first layer of the '
+           'print "%s" (now at layer %s). Judge only how the first layer sticks: is it flat on the plate, with no lifted corner, '
+           'no loose or dragged filament, no blob on the nozzle and no missing area? The first word of your answer must be GOOD, '
+           'PROBLEM or UNSURE; then one or two short sentences on what you see. Do not act on the printer.')
+
+    def __init__(self):
+        self.done, self.forced = None, False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        while True:
+            time.sleep(20)
+            try:
+                self._tick()
+            except Exception as e:
+                print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer: error', type(e).__name__, flush=True)
+
+    def _tick(self):
+        v = PRINTER.view()
+        state, job = v.get('state'), str(v.get('job') or '')
+        m = re.fullmatch(r'(\d+)/(\d+)', str(v.get('layer') or ''))
+        if self.TEST and os.environ.get('HANDY_FL_FORCE') == '1' and not self.forced:
+            self.forced = True
+            return self.check(job or 'test', str(v.get('layer') or '?'))
+        if state not in ('RUNNING', 'PAUSE', 'PREPARE'):
+            self.done = None                  # the print is over: the next one is looked at again
+            return
+        if state == 'RUNNING' and m and 2 <= int(m[1]) <= 6 and int(m[2]) >= 2 and self.done != job:
+            self.done = job
+            self.check(job, m[0])
+
+    def check(self, job, layer):
+        name = _plain(job)[:80]
+        try:
+            frame = CAMERA.get()
+        except (Exception, SystemExit):
+            frame = None
+        if not frame and PHOTO.now and time.time() - PHOTO.now[0] < 120:
+            frame = PHOTO.now[1]
+        if not frame:
+            return self._post('First layer of %s: the camera gave no picture, so it was not checked.' % name, None, True)
+        card = {'photo': CHAT.keep_pic(frame, 'image/jpeg'), 'title': 'First layer, %s, %s' % (name, time.strftime('%H:%M'))}
+        exe = shutil.which('hermes')
+        for _ in range(30):                   # one Hermes run at a time: wait for a question that is being answered
+            with CHAT.lock:
+                if not CHAT.busy:
+                    CHAT.busy, CHAT.note = True, 'Printer Spirit is checking the first layer'
+                    break
+            time.sleep(10)
+        else:
+            return self._post('First layer of %s: here is the picture. It was not judged, the chat was busy.' % name, card, False, free=False)
+        out = None
+        try:
+            if exe:
+                out = CHAT._hermes(exe, self.ASK % (name, layer), (frame, 'image/jpeg'))
+        except Exception as e:
+            print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer: hermes', type(e).__name__, flush=True)
+        if not out:
+            return self._post('First layer of %s: here is the picture. Hermes did not judge it.' % name, card, True)
+        word = (re.match(r'\W*(GOOD|PROBLEM|UNSURE)', out, re.I) or [None, 'UNSURE'])[1].upper()
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer:', name, word, flush=True)
+        if word == 'PROBLEM' and not self.TEST:
+            threading.Thread(target=ams_dry.send, args=('Printer Spirit, first layer of %s: %s' % (name, out[:600]),), daemon=True).start()
+        self._post(out, card, word == 'PROBLEM')
+
+    def _post(self, text, card, bad, free=True):
+        with CHAT.lock:
+            m = {'who': 'hermes', 'text': text, 'at': int(time.time()), 'bad': bool(bad)}
+            if card:
+                m['card'] = card
+            CHAT.log.append(m)
+            CHAT.log = CHAT.log[-60:]
+            if free:
+                CHAT.busy, CHAT.note, CHAT.live = False, '', ''
 
 
 class SSO:
@@ -2146,6 +2228,7 @@ if __name__ == '__main__':
         sys.exit(0)
     PRINTER, PHOTO, CAMERA, JOBS = Printer(), Photo(), Camera(), Jobs()
     WAKE = Wake()
+    FIRST = FirstLayer()
     threading.Thread(target=serve_lan, args=(a.port,), daemon=True).start()
     print('http://127.0.0.1:%d' % a.port, flush=True)
     ThreadingHTTPServer(('127.0.0.1', a.port), Web).serve_forever()
