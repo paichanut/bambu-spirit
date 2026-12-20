@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pai Handy</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="theme-color" content="#262e30">
+<script>try{if(localStorage.getItem('handy_dark')=='1')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pai Handy">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+/* Laid out like the Device page of Bambu Studio: dark title bar, grey panels with a title strip, green accent. */
+:root{--bar:#262e30;--bg:#eeefef;--card:#fff;--head:#f6f6f6;--sunk:#ececec;--ink:#1c1e1f;--dim:#5b6163;--line:#d6d8d9;--go:#00843c;--go2:#00ae42;--on-go:#fff;--bad:#b3261e;--warn:#6b4100;--warnbg:#fff1d6;color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bar:#17181a;--bg:#222326;--card:#2d2d31;--head:#35353a;--sunk:#3c3c42;--ink:#efeff0;--dim:#a9a9b0;--line:#47474e;--go:#35d06f;--go2:#00ae42;--on-go:#08170d;--bad:#ff8f86;--warn:#ffcf7d;--warnbg:#3a2c10}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.opt>.sw{flex:0 0 52px;width:52px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+h1{font-size:17px;margin:0;font-weight:650}h3{font-size:13px;margin:18px 0 8px;color:var(--dim);font-weight:650;text-transform:uppercase;letter-spacing:.04em}
+h3:first-child{margin-top:0}
+p{margin:0 0 12px}
+.dim{color:var(--dim);font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:2;background:var(--bar);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));min-height:52px}
+header img{width:28px;height:28px;border-radius:7px}
+.cn{margin-left:auto;font-size:14px;color:#c9cfd1;display:flex;align-items:center;gap:7px;text-align:right}
+#dot{width:9px;height:9px;border-radius:50%;background:#8a9093}#dot.on{background:var(--go2)}
+main{max-width:1500px;margin:0 auto;padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0;overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:46px;padding:4px 8px 4px 14px;background:var(--head);border-bottom:1px solid var(--line);font-weight:650;font-size:14px}
+.ph>:nth-child(2){margin-left:auto}
+.ph .dim{font-weight:400}
+.pb{padding:14px}
+.stack,.tab{display:grid;gap:12px;min-width:0;align-content:start}
+#device{display:grid;gap:12px}
+.cols{display:grid;gap:12px;align-items:start}
+@media(min-width:700px){.cols{grid-template-columns:1fr 1fr}.ctl{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}}
+#cam{background:#000;aspect-ratio:16/9}
+#cam img{width:100%;height:100%;object-fit:contain;display:block}
+.st{font-weight:650;color:var(--dim)}.st.running,.st.prepare,.st.slicing,.st.finish{color:var(--go)}.st.failed{color:var(--bad)}.st.pause{color:var(--warn)}
+#job{overflow-wrap:anywhere;margin:0 0 10px;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:0 0 10px}
+#pct{font-size:52px;font-weight:680;letter-spacing:-.03em;line-height:1;color:var(--go)}
+#pct small{font-size:24px;font-weight:600}
+#eta{text-align:right}
+progress{width:100%;height:8px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--sunk);display:block}
+progress::-webkit-progress-bar{background:var(--sunk)}progress::-webkit-progress-value{background:var(--go2)}progress::-moz-progress-bar{background:var(--go2)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px 14px;margin:14px 0}
+dt{color:var(--dim);font-size:13px}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;width:100%;min-width:0}
+button{cursor:pointer;font-weight:550}
+button:hover:not(:disabled){border-color:var(--go)}
+button:active:not(:disabled){background:var(--sunk)}
+button:disabled,select:disabled,input:disabled{opacity:.42;cursor:default}
+button.main,a.btn{background:var(--go);color:var(--on-go);border-color:var(--go)}
+a.btn{display:grid;place-items:center;min-height:48px;border-radius:8px;font-weight:600;text-decoration:none;margin-bottom:18px}
+button.stop{color:var(--bad);border-color:currentColor}
+.ph button{width:auto;padding:4px 14px}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.row+.row{margin-top:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sunk);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:none;min-height:44px;padding:4px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--go);color:var(--on-go);font-weight:680}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.note button{margin-top:8px;width:auto}
+.set{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.set:first-child{border-top:0;padding-top:0}
+.set>div{grid-column:1}.set>select,.set>button{width:auto;grid-column:2;grid-row:1/span 2}
+.set>.sw,.ps>.sw{width:52px;min-height:30px;height:30px;border-radius:15px;padding:0;background:var(--dim);border:0;position:relative}
+.sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
+.sw[aria-checked=true]{background:var(--go)}.sw[aria-checked=true]::after{left:25px}
+.temp{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:center;padding:5px 0}
+.temp button{width:auto}
+.temp b{display:block;font-variant-numeric:tabular-nums}
+.fan{display:grid;grid-template-columns:96px 1fr 46px;gap:10px;align-items:center;min-height:44px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--go)}
+input[type=color]{padding:4px;height:44px}
+.move{display:grid;grid-template-columns:minmax(0,236px) 108px;gap:22px;align-items:center;justify-content:center}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;aspect-ratio:1;border-radius:50%;background:var(--sunk);padding:14px}
+.pad button{border-radius:50%;border:0;background:var(--card);padding:0;aspect-ratio:1;min-height:0;height:100%}
+.pad button[data-act=home]{background:var(--go);color:var(--on-go);font-size:13px}
+.z{display:grid;gap:8px}
+.spools{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
+.spool{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--head)}
+.spool.on{border-color:var(--go);box-shadow:0 0 0 2px var(--go)}
+.spool .col{height:74px;margin:10px 10px 0;border-radius:8px;border:1px solid var(--line);background:repeating-linear-gradient(45deg,var(--sunk) 0 8px,var(--card) 8px 16px)}
+.spool .in{padding:8px 10px 10px}
+.spool b{display:block}.spool .sub{min-height:20px}.spool .acts{display:grid;gap:6px;margin-top:8px}
+.spool button{padding:4px 6px;font-size:14px}
+.strip{display:flex;gap:8px;flex-wrap:wrap}
+.strip span{display:flex;align-items:center;gap:7px;border-radius:8px;background:var(--sunk);padding:6px 10px;font-size:14px}
+.strip span.on{box-shadow:inset 0 0 0 2px var(--go)}
+.strip i{width:18px;height:18px;border-radius:50%;border:1px solid var(--dim)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bar);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:0 2px env(safe-area-inset-bottom);z-index:2}
+nav button{border:0;border-radius:0;background:none;color:#c9cfd1;font-size:13px;min-height:56px;padding:4px 0}
+/* Prepare and Preview: settings column on the left, the plate on the right, as in Bambu Studio */
+.studio{display:grid;gap:12px;align-items:start}
+@media(max-width:999px){.studio>section:last-child{order:-1}#vwrap,#vimg{height:46vh}}
+.side .ph+.pb+.ph{border-top:1px solid var(--line)}
+.ps{display:grid;grid-template-columns:minmax(0,1fr) 128px 34px;gap:6px;align-items:center;min-height:50px;font-size:14px;border-top:1px solid var(--line)}
+.ps:first-child{border-top:0}.ps.ch>span:first-child{color:var(--warn);font-weight:650}
+.ps input,.ps select{padding:4px 8px;min-height:40px}.ps>.sw{justify-self:end}
+.ps .rs{width:34px;min-height:34px;padding:0;border:0;background:none;color:var(--warn);font-size:18px}
+#ptabs{margin:4px 0 8px}#pset h3{margin:16px 0 2px}#pset h3:first-child{margin-top:6px}#pset h3+.ps{border-top:0}#ptabs button{font-size:12.5px;min-height:40px;padding:2px 0;white-space:nowrap}
+.fl{display:grid;gap:4px;margin-bottom:12px;font-size:14px;color:var(--dim)}.fl:last-child{margin-bottom:0}
+#vwrap,#vimg{position:relative;background:#26292b;height:min(62vh,560px);min-height:300px}
+#view{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#vmsg,#vwait{position:absolute;inset:auto 0 14px 0;text-align:center;color:#d5d9da;font-size:14px;padding:0 14px;pointer-events:none}
+#lay{position:absolute;inset:0;width:100%;height:100%;background:#26292b}#lbar{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:6px 14px;border-top:1px solid var(--line)}
+#vlegs .fil{margin-bottom:6px;font-size:14px}
+#vimg{display:grid;place-items:center}#vthumb{max-width:100%;max-height:100%;width:min(100%,512px);image-rendering:auto}
+.jb{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:6px}.jb button{text-align:left;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jb button+button{width:44px;text-align:center}.jb small{color:var(--dim);margin-left:8px}
+.fil{display:grid;grid-template-columns:22px 1fr;gap:6px 10px;align-items:center;margin-bottom:12px}.fil select{grid-column:1/3}
+.sq{width:22px;height:22px;border-radius:5px;border:1px solid var(--dim)}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:22px;padding:0;flex:none;accent-color:var(--go)}
+#sd{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}#sdcam{width:100%;border-radius:8px;background:#000;aspect-ratio:16/9;object-fit:contain;display:block}
+#sdmsg{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0;max-height:160px;overflow:auto}
+@media(min-width:1000px){.studio{grid-template-columns:340px minmax(0,1fr)}#vwrap,#vimg{height:calc(100vh - 150px)}}
+nav button:hover:not(:disabled){border:0}
+nav button[aria-selected=true]{color:#fff;font-weight:680;box-shadow:inset 0 3px 0 var(--go2)}
+@media(min-width:1000px){
+  main{padding:14px 16px 32px}
+  nav{position:static;background:none;padding:0;margin-left:18px;grid-auto-columns:max-content;gap:4px}
+  nav button{font-size:14px}
+  nav button{min-height:36px;padding:4px 18px;border-radius:6px}
+  nav button[aria-selected=true]{background:var(--go2);color:#fff;box-shadow:none}
+  nav [data-tab=control],nav [data-tab=filament],.m-only{display:none!important}
+  #device{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:start}
+  #watch{grid-row:1/span 2}
+}
+#login{max-width:420px;padding-top:10vh}#login h1{font-size:24px;margin-bottom:16px}
+form{display:grid;gap:12px}
+#lmsg{color:var(--bad)}
+dialog{border:0;border-radius:12px;padding:20px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--ink)}
+dialog h2{font-size:17px;margin:0 0 4px}
+dialog::backdrop{background:#0009}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px;z-index:3}
+/* Talk to my printer: a chat with Hermes on the PC */
+#talk{width:auto;flex:none;margin-left:auto;min-height:36px;padding:4px 14px;border-radius:18px;border:0;background:var(--go2);color:#fff;font-size:14px;font-weight:650;white-space:nowrap}
+#talk+.cn{margin-left:10px}#conn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}
+#chat{width:min(560px,calc(100vw - 16px));padding:0;height:min(680px,calc(100dvh - 16px));max-height:none}
+#chat[open]{display:grid;grid-template-rows:auto 1fr auto auto}
+#chead{display:flex;align-items:center;gap:10px;padding:12px 10px 12px 18px;border-bottom:1px solid var(--line)}#chead h2{margin:0;flex:1}#chead button{width:auto;min-height:40px}
+#clog{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.cm{max-width:86%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sunk);align-self:flex-start}
+.cc{align-self:flex-start;max-width:86%;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.cc img{display:block;width:100%;max-height:220px;object-fit:contain;background:var(--sunk)}.cc div{padding:10px 13px;display:grid;gap:6px}
+.cc b{overflow-wrap:anywhere}.cc span{color:var(--dim);font-size:14px}.cc button,.cc a{width:auto;justify-self:start}
+.cm.you{align-self:flex-end;background:var(--go);color:var(--on-go)}.cm.bad{color:var(--bad)}.cm.wait{color:var(--dim)}
+#cq{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}#cq button{width:auto;min-height:36px;padding:4px 12px;border-radius:18px;font-size:14px}
+#catt{margin:0 14px 8px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:8px;font-size:14px}
+#catt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#catt button{width:auto;min-height:36px;padding:2px 12px}
+#cform #cadd{padding:6px 14px;font-size:20px;line-height:1}.cm.step{color:var(--dim);font-size:14px;background:none;padding:0 4px}
+#cform{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}#cform button{width:auto;padding:6px 20px}#cin{font-size:16px}
+/* Models: search MakerWorld here, the same words on the other sites one tap away */
+#mf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#mf select{grid-column:1}#mf button{width:auto;padding:6px 22px}
+#mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.mc{display:block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--head)}
+.mc:hover{border-color:var(--go)}.mc img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--sunk)}
+.mc div{padding:8px 10px 10px}.mc b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.3;min-height:36px}
+.mc small{display:block;color:var(--dim);font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rlist{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,190px);gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+#rlist .mc{scroll-snap-align:start}#rlist .none{display:grid;place-items:center;aspect-ratio:4/3;background:var(--sunk);color:var(--dim);font-size:13px}
+.dots{display:flex;gap:4px;margin-top:6px}.dots i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line)}
+@media(min-width:1000px){.n-only{display:none}}
+#inext{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#inext div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--head)}#inext small{display:block;color:var(--dim);font-size:13px}
+#inext b{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin:2px 0}
+#imake{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#icode{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;align-self:center}
+#iadd{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#iadd input[type=color]{padding:2px;min-height:44px}
+@media(max-width:999px){nav button{font-size:10.5px;letter-spacing:-.2px}}
+#hq{margin-bottom:10px}.is.hs summary{grid-template-columns:48px minmax(0,1fr) auto}.is.hs summary b{color:var(--dim)}.hs .bad{color:var(--warn)}
+.hb{padding:4px 0 16px;display:grid;gap:12px}.hb img{display:block;width:100%;max-width:760px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+.hb h3{margin:0 0 6px;font-size:14px}.hb dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.hb dt{color:var(--dim);font-size:13px}.hb dd{margin:0;font-weight:650}
+.hm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:6px}.hm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.hm small{color:var(--dim);margin-left:8px}.hm button{width:auto;padding:6px 14px}
+.spool .inv{margin-top:6px;font-size:13px;color:var(--dim)}.spool .inv b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+#ibar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}#ibar .seg button{padding:6px 12px}
+.is{border-top:1px solid var(--line)}.is:first-child{border-top:0}.is summary{display:grid;grid-template-columns:28px 104px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;cursor:pointer;list-style:none}
+.is summary::-webkit-details-marker{display:none}.is i{width:26px;height:26px;border-radius:50%;border:1px solid var(--line)}
+.is b{font-variant-numeric:tabular-nums}.is .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.is .nm small{display:block;color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.is .lf{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}.is .lf small{display:block;color:var(--dim);font-size:12px}
+.is.empty summary{opacity:.55}.is dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;margin:4px 0 12px}.is dt{color:var(--dim);font-size:12px}.is dd{margin:0;overflow-wrap:anywhere;font-size:14px}
+.is p{font-size:14px;color:var(--dim);margin:0 0 10px;overflow-wrap:anywhere}.is img{max-width:min(100%,320px);border-radius:8px;display:block;margin-bottom:12px}
+#msites{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+#msites a{display:block;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;background:var(--card)}
+#msites a:hover{border-color:var(--go)}#msites b{display:block}#msites span{color:var(--dim);font-size:13px}
+/* ---- phones and small tablets (under 1000 px). Wide screens keep the layout above. ---- */
+.p-only{display:none}
+@media(max-width:999px){.w-only{display:none}}
+#vc{position:absolute;left:6px;bottom:6px;width:104px;height:104px;cursor:pointer;touch-action:manipulation}
+#vfit{position:absolute;left:114px;bottom:12px;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:#f4f5f5;border:0;display:grid;place-items:center}
+#vfit svg{width:24px;height:24px;stroke:#333;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:999px){
+  .p-only{display:revert}
+  button,a.btn,nav button,.sw,select,input[type=range],input[type=checkbox]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  nav button{font-size:11px;padding-left:2px;padding-right:2px}.is summary{grid-template-columns:26px 96px minmax(0,1fr) auto;gap:8px}#mlist{grid-template-columns:1fr 1fr}
+  input,select,textarea{font-size:16px}                      /* under 16 px an iPhone zooms the page in on every tap */
+  .ps input,.ps select{font-size:16px;min-height:44px}
+  #watch .ph{flex-wrap:nowrap}#pat{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}#watch .ph>#live{margin-left:0;flex:none}
+  /* Pause and Resume side by side; Stop alone at the end of the card, where a thumb does not land by accident */
+  #prog{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}#prog>*{grid-column:1/-1;min-width:0}
+  #pr{display:contents}#pr>button{grid-column:auto;min-height:52px;font-size:16px}
+  #pr>.stop{grid-column:1/-1;order:9;margin-top:26px;min-height:44px;font-size:15px;background:none}
+  #stopnote{order:8;margin:22px 0 -20px;padding-top:14px;border-top:1px solid var(--line)}
+  .seg button{font-size:15px}
+  /* switches: the visible pill stays small, the place to tap is 52 x 48 */
+  .set{min-height:56px}.set>.sw,.ps>.sw{overflow:visible}.sw::before{content:"";position:absolute;inset:-9px -8px}
+  .set>select{max-width:46vw}
+  .spool button{min-height:44px;font-size:15px}
+  /* Prepare: a shorter plate, the settings right under it, search and tabs stay in reach while the list scrolls */
+  .studio>.side{overflow:visible}.side>.ph:first-child{border-radius:8px 8px 0 0}.side>:last-child{border-radius:0 0 8px 8px}   /* sticky needs it */
+  #vwrap{height:34vh;min-height:220px}#vimg{height:46vh}
+  #view{touch-action:pan-y}
+  #vz{position:absolute;right:8px;top:8px;display:grid;gap:6px}#vz button{width:44px;min-height:44px;padding:0;font-size:20px;background:#3a3f42;color:#fff;border-color:#555b5e}
+  #pbar{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:1;background:var(--card);margin:0 -14px;padding:8px 14px 2px;border-bottom:1px solid var(--line)}
+  #ptabs{margin:8px 0 6px}#ptabs button{font-size:13px;min-height:44px}
+  .ps{grid-template-columns:minmax(0,1fr) 124px 40px;min-height:56px;font-size:15px}.ps .rs{width:40px;min-height:44px}
+  #pset h3{margin:0;font-size:14px}#pset h3 button{display:flex;justify-content:space-between;align-items:center;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;min-height:52px;padding:6px 0;font:inherit;color:var(--ink);text-transform:none;letter-spacing:0}
+  #pset h3:first-child button{border-top:0}#pset h3 small{color:var(--dim);font-weight:400}
+  #pact{position:sticky;bottom:calc(56px + env(safe-area-inset-bottom));z-index:1;background:var(--card);border-top:1px solid var(--line);padding:10px 14px}#pact button{box-shadow:0 2px 10px #0006}
+  #lbar{grid-template-columns:48px 1fr 48px;gap:8px}#lbar button{padding:0;font-size:18px}#llab{grid-column:1/-1;text-align:center}
+  #lnum{min-height:44px}
+  dialog{max-height:calc(100dvh - 24px);overflow:auto}
+}
+/* a phone held sideways: little height, so the bars get thin and the camera sits beside the status */
+@media(max-width:999px) and (orientation:landscape) and (max-height:540px){
+  header{position:static;min-height:44px;padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}
+  main{padding:10px max(12px,env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  nav button{min-height:44px}
+  #watch{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  #job,#prog>.top,#prog>progress{order:-3}#pr>button:not(.stop){order:-2;margin-top:10px;min-height:46px}#pct{font-size:40px}#job{margin-bottom:6px}
+  #vwrap,#vimg{height:calc(100dvh - 150px);min-height:180px}
+  #pbar{top:0}#pact{bottom:calc(50px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(54px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="login" hidden>
+  <h1>Pai Handy</h1>
+  <section><div class="pb"><a class="btn" id="sso" href="/sso/login" hidden>Sign in with your AfterShoot account</a>
+  <form id="f">
+    <label for="code">Access code</label>
+    <input id="code" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+    <button class="main">Sign in</button>
+    <div id="lmsg" role="alert"></div>
+  </form></div></section>
+</main>
+
+<div id="app" hidden>
+  <header><img src="/icon-192.png" alt=""><h1>Pai P2S</h1>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="models">Models</button><button role="tab" data-tab="prepare">Prepare</button><button role="tab" data-tab="preview">Preview</button>
+      <button role="tab" data-tab="watch">Device</button><button role="tab" data-tab="control">Control</button>
+      <button role="tab" data-tab="filament">AMS</button><button role="tab" data-tab="inventory" aria-label="Inventory"><span class="w-only">Inventory</span><span class="n-only">Stock</span></button><button role="tab" data-tab="history">History</button><button role="tab" data-tab="settings">Settings</button>
+    </nav>
+    <button id="talk" aria-label="Talk to the Printer's Machine Spirit"><span class="w-only">Talk to the Printer's </span>Machine Spirit</button>
+    <span class="cn"><span id="dot"></span><span id="conn"></span></span></header>
+  <main>
+  <div class="note" id="alert" role="alert" hidden></div>
+  <div class="note" id="lock" hidden>The printer does not accept commands from this app. Turn on Developer Mode on its screen. Until then this page is view only.</div>
+
+  <div id="device">
+  <div class="tab" id="watch">
+    <section><div class="ph"><span>Camera</span><span class="dim" id="pat"></span><button id="live">Live</button></div>
+      <div id="cam"><img id="photo" alt="Picture from the printer camera"></div></section>
+    <section><div class="ph"><span>Printing progress</span><span id="state" class="st"></span></div>
+      <div class="pb" id="prog">
+      <p id="job"></p>
+      <div class="top"><span id="pct" class="num"></span><span id="eta" class="num"></span></div>
+      <progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+      <dl><div><dt>Layer</dt><dd id="layer"></dd></div><div class="m-only"><dt>Nozzle</dt><dd id="noz"></dd></div><div class="m-only"><dt>Bed</dt><dd id="bed"></dd></div><div class="m-only"><dt>Chamber</dt><dd id="cha"></dd></div></dl>
+      <div class="row" id="pr">
+        <button data-act="pause" data-ask="Pause this print?">Pause</button>
+        <button data-act="resume" data-ask="Is the problem at the printer fixed? Resume printing?">Resume</button>
+        <button data-act="stop" class="stop" data-ask="Stop this print for good? It cannot be resumed.">Stop</button>
+      </div>
+      <h3>Speed</h3>
+      <div class="seg" id="speeds" role="group" aria-label="Print speed">
+        <button data-act="speed" data-arg="1" data-name="Silent">Silent</button><button data-act="speed" data-arg="2" data-name="Standard">Standard</button>
+        <button data-act="speed" data-arg="3" data-name="Sport">Sport</button><button data-act="speed" data-arg="4" data-name="Ludicrous">Ludicrous</button>
+      </div>
+      <div id="objs"></div>
+      <p class="dim p-only" id="stopnote">Stopping ends the print for good. It cannot be resumed.</p>
+      </div></section>
+    <section class="m-only"><div class="ph"><span>AMS</span></div><div class="pb"><div class="strip" id="strip"></div></div></section>
+  </div>
+
+  <div class="tab" id="control" hidden>
+    <section><div class="ph"><span>Control</span><button id="light" data-act="light">Lamp</button></div>
+      <div class="pb">
+      <p class="dim" data-busy>Heat and movement are locked while a print is running. Lamp and fans still work.</p>
+      <div class="ctl"><div>
+        <h3>Temperature</h3>
+        <div class="temp"><div>Nozzle<b id="noz2"></b></div><input id="tn" type="number" inputmode="numeric" min="0" max="300" value="220" aria-label="Nozzle temperature in °C"><button data-act="nozzle" data-from="tn" data-idle>Set</button></div>
+        <div class="temp"><div>Bed<b id="bed2"></b></div><input id="tb" type="number" inputmode="numeric" min="0" max="110" value="55" aria-label="Bed temperature in °C"><button data-act="bed" data-from="tb" data-idle>Set</button></div>
+        <div class="temp"><div>Chamber<b id="cha2"></b></div></div>
+        <div class="row"><button data-act="nozzle" data-arg="0" data-idle>Nozzle off</button><button data-act="bed" data-arg="0" data-idle>Bed off</button></div>
+      </div><div>
+        <h3>Fans</h3>
+        <div id="fans"></div>
+        <div class="seg" id="ducts" role="group" aria-label="Air mode" style="margin-top:8px"><button data-act="duct" data-arg="0">Cooling air</button><button data-act="duct" data-arg="1">Heating air</button></div>
+      </div></div>
+      <h3>Move</h3>
+      <p class="dim">Home first. Look at the camera before moving: the bed must be clear.</p>
+      <div class="seg" id="step" role="group" aria-label="Step" style="margin-bottom:14px"><button data-step="1">1 mm</button><button data-step="10">10 mm</button></div>
+      <div class="move"><div class="pad">
+        <span></span><button data-move="Y:" data-idle aria-label="Y plus">Y+</button><span></span>
+        <button data-move="X:-" data-idle aria-label="X minus">X−</button><button data-act="home" data-idle data-ask="Home all axes? The bed must be clear.">Home</button><button data-move="X:" data-idle aria-label="X plus">X+</button>
+        <span></span><button data-move="Y:-" data-idle aria-label="Y minus">Y−</button><span></span></div>
+        <div class="z"><button data-move="Z:-" data-idle>Bed up</button><button data-move="Z:" data-idle>Bed down</button></div></div>
+      <h3>Extruder</h3>
+      <div class="row"><button data-act="extrude" data-arg="10" data-idle>Push 10 mm</button><button data-act="extrude" data-arg="-10" data-idle>Pull 10 mm</button></div>
+      <h3>Calibration</h3>
+      <p class="dim">The bed must be empty. This takes several minutes.</p>
+      <div class="row"><button data-act="calibrate" data-arg="level" data-idle data-ask="Is the bed empty? Start bed levelling?">Bed level</button>
+      <button data-act="calibrate" data-arg="vibration" data-idle data-ask="Is the bed empty? Start vibration calibration?">Vibration</button></div>
+      </div></section>
+  </div>
+
+  <div class="tab" id="filament" hidden>
+    <section><div class="ph"><span>AMS</span><span class="dim" id="hum"></span></div>
+      <div class="pb">
+      <p class="dim" data-busy>Loading, tag reading and filament settings are locked while a print is running.</p>
+      <div class="spools" id="spools"></div>
+      <div class="row" style="margin-top:12px"><button data-act="unload" data-idle data-ask="Unload the filament from the nozzle?">Unload</button><button id="dry" data-act="dry">Dry at 45 °C for 12 h</button></div>
+      </div></section>
+  </div>
+  </div>
+
+  <div class="tab" id="models" hidden>
+    <section id="rbox" hidden><div class="ph"><span>Recently printed</span><span class="dim" id="rtot"></span></div><div class="pb"><div id="rlist"></div></div></section>
+    <section><div class="ph"><span>Models</span><span class="dim" id="mtot"></span></div><div class="pb">
+      <form id="mf"><input id="mq" type="search" placeholder="Search MakerWorld" aria-label="Search models" autocomplete="off" enterkeyhint="search" maxlength="80"><button class="main">Search</button>
+        <select id="msort" aria-label="Sort by"><option value="">Best match</option><option value="likes">Most liked</option><option value="downloads">Most downloaded</option><option value="new">Newest</option><option value="hot">Popular now</option></select></form>
+      <div id="mlist"></div><p class="dim" id="mmsg"></p>
+      <div class="row" id="mpage" hidden><button id="mprev">Previous</button><button id="mnext">Next</button></div>
+      <h3>The same search on other sites</h3><div id="msites"></div>
+      <p class="dim" style="margin:14px 0 0">A result opens on its own site. To print one: download the 3MF or STL there, then Prepare, Add. A MakerWorld print profile opens in Preview as it is.</p>
+    </div></section>
+  </div>
+
+  <div class="tab" id="prepare" hidden><div class="studio">
+    <section class="side">
+      <div class="ph"><span>Printer</span></div><div class="pb">
+        <p style="margin-bottom:10px"><b>Bambu Lab P2S</b><br><span class="dim">Nozzle size is read from the printer</span></p>
+        <label class="fl">Plate type<select id="pplate" disabled><option>Textured PEI Plate</option></select></label></div>
+      <div class="ph"><span>Filament</span></div><div class="pb">
+        <label class="fl">Material<select id="pmat"></select></label>
+        <p class="dim" style="margin:0">One material per plate here. For several colours, slice in Bambu Studio and add the .gcode.3mf file.</p></div>
+      <div class="ph"><span>Process</span></div><div class="pb">
+        <label class="fl">Layer height<select id="plh"></select></label>
+        <p class="dim" id="pprof" style="margin:0 0 6px"></p>
+        <div id="pbar"><input class="p-only" id="pq" type="search" placeholder="Search the settings" aria-label="Search the settings" autocomplete="off" enterkeyhint="search">
+        <div class="seg" id="ptabs" role="group" aria-label="Process settings group"></div></div>
+        <div id="pset"></div>
+        <button id="preset" style="margin-top:10px" hidden>Reset all to the preset</button></div>
+      <div class="ph"><span>Files</span></div><div class="pb" id="jobs"><span class="dim">Nothing yet</span></div>
+      <div class="pb p-only" id="pact" hidden><button class="main" id="pslice2"></button></div>
+    </section>
+    <section><div class="ph"><span id="pname">No model on the plate</span><button id="padd">Add</button><button id="pslice" class="main" disabled>Slice plate</button></div>
+      <div id="vwrap"><canvas id="view"></canvas><canvas id="vc" role="img" aria-label="View cube: tap a side to look from there"></canvas><button id="vfit" aria-label="Reset the view" title="Reset the view"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M12 7l4.5 2.5v5L12 17l-4.5-2.5v-5zM7.5 9.5L12 12l4.5-2.5M12 12v5"/></svg></button><div id="vz" class="p-only"><button id="vzi" aria-label="Zoom in">+</button><button id="vzo" aria-label="Zoom out">−</button></div><div id="vmsg">Add a model: STL, 3MF, OBJ, or a sliced .gcode.3mf</div></div>
+      <input type="file" id="pfile" hidden accept=".stl,.3mf,.obj,.amf,.ply,.glb,.gltf">
+    </section>
+  </div></div>
+
+  <div class="tab" id="preview" hidden><div class="studio">
+    <section class="side">
+      <div class="ph"><span>Slicing result</span><span class="st" id="vstate"></span></div><div class="pb">
+        <div class="note" id="vnote" hidden></div>
+        <div class="note" id="vwake" hidden style="border-color:var(--go)"><span id="vwaket"></span> <button id="vwakex" style="width:auto;min-height:36px;padding:2px 14px;margin-top:8px">Cancel Wake Up &amp; Ready</button></div>
+        <dl id="vinfo" style="margin:0"></dl><div id="vfil" style="margin-top:14px"></div>
+        <div id="vleg" hidden><h3>Line type</h3><div id="vlegs"></div></div></div>
+    </section>
+    <section><div class="ph"><span id="vname">Nothing sliced yet</span><button id="vmode" disabled>Layers</button><button id="vprint" class="main" disabled>Print plate</button></div>
+      <div id="vimg"><img id="vthumb" alt="Picture of the sliced plate" hidden><canvas id="lay" hidden></canvas><div id="vwait">Slice a model in Prepare, or pick a file there.</div></div>
+      <div id="lbar" hidden><button class="p-only" id="ldn" aria-label="One layer down">◀</button><input type="range" id="lnum" min="0" max="0" value="0" aria-label="Layer"><button class="p-only" id="lup" aria-label="One layer up">▶</button><span class="num" id="llab"></span></div>
+    </section>
+  </div></div>
+
+  <div class="tab" id="inventory" hidden>
+    <section><div class="ph"><span>Next code to use</span><span class="dim" id="iupd"></span></div><div class="pb">
+      <div id="inext"></div>
+      <div id="imake"><label>Material<select id="imat"></select></label><label>Colour<select id="icol"></select></label><div id="icode" aria-live="polite"></div></div>
+      <p class="dim" style="margin:12px 0 0">Numbers run per material in the order spools arrive and are never used again. To add a new spool, pick its material and colour above, fill this in and press Add: it gets the code shown, to write on the spool.</p>
+      <form id="iadd"><label>Brand<input id="ibrand" maxlength="40" required autocomplete="off"></label><label>Type (optional)<input id="itype" maxlength="30" placeholder="PLA Matte, PLA+, TPU 95A" autocomplete="off"></label>
+        <label>Colour name<input id="icname" maxlength="40" placeholder="as on the box" autocomplete="off"></label><label>Colour shown<input id="ihex" type="color" value="#888888"></label>
+        <label>Weight (g)<input id="ig" type="number" min="1" max="20000" value="1000" inputmode="numeric" required></label><label>Price (฿)<input id="iprice" type="number" min="0" max="100000" step="0.01" inputmode="decimal" placeholder="not known"></label>
+        <label>Shop<input id="ishop" maxlength="80" autocomplete="off"></label><label>Notes<input id="inote" maxlength="200" autocomplete="off"></label><button class="main" id="iaddb">Add spool</button></form>
+    </div></section>
+    <section><div class="ph"><span>Spools</span><span class="dim" id="itot"></span></div><div class="pb">
+      <div id="ibar"><input id="iq" type="search" placeholder="Search code, brand, colour" aria-label="Search spools" autocomplete="off"><div class="seg" id="iseg"></div></div>
+      <div id="ilist"></div><p class="dim" id="imsg"></p>
+    </div></section>
+  </div>
+
+  <div class="tab" id="history" hidden>
+    <section><div class="ph"><span>Print history</span><span class="dim" id="htot"></span></div><div class="pb">
+      <input id="hq" type="search" placeholder="Search name, date, filament" aria-label="Search prints" autocomplete="off">
+      <div id="hlist"></div><p class="dim" id="hmsg"></p>
+    </div></section>
+  </div>
+
+  <div class="tab" id="settings" hidden><div class="cols">
+    <section><div class="ph"><span>Watching the print</span></div><div class="pb" id="s1"></div></section>
+    <section><div class="ph"><span>Printer</span></div><div class="pb" id="s2"></div></section>
+    <section id="s4box" hidden><div class="ph"><span>AMS drying</span></div><div class="pb" id="s4"></div></section>
+    <section><div class="ph"><span>AMS and camera</span></div><div class="pb" id="s3"></div></section>
+    <section><div class="ph"><span>Display</span></div><div class="pb"><div class="opt"><span id="darkl">Dark mode</span><button class="sw" id="dark" role="switch" aria-checked="false" aria-labelledby="darkl"></button></div></div></section>
+    <section><div class="ph"><span>About</span></div><div class="pb"><dl id="info" style="margin-top:0"></dl>
+      <p class="dim" id="ios" hidden>To put this app on your iPhone: tap Share, then Add to Home Screen.</p>
+      <div class="row"><button id="inst" class="main" hidden>Install app</button><button id="out">Sign out</button></div></div></section>
+  </div></div>
+  </main>
+</div>
+
+<dialog id="dlg"><form method="dialog"><h2 id="dt"></h2>
+  <label>Material<select id="dm"></select></label><label>Colour<input id="dc" type="color"></label>
+  <div class="row"><button value="no" formnovalidate>Cancel</button><button value="yes" class="main">Save</button></div></form></dialog>
+<dialog id="sd"><h2>Send print job</h2><p class="dim" id="sdsum"></p>
+  <h3>Filament to AMS slot</h3><div id="sdfil"></div>
+  <h3>Bed</h3><img id="sdcam" alt="Camera picture of the bed"><p class="dim" id="sdcamt" style="margin:6px 0 0"></p>
+  <label class="ck"><input type="checkbox" id="sdbed">I looked at this picture: the bed is empty</label>
+  <label class="ck"><input type="checkbox" id="sdplate"><span id="sdpl"></span></label>
+  <h3>Options</h3>
+  <label class="ck"><input type="checkbox" id="sdtl">Timelapse</label>
+  <label class="ck"><input type="checkbox" id="sdlv">Bed levelling</label>
+  <h3>Wake Up &amp; Ready</h3>
+  <p class="dim" style="margin:0 0 8px">Say when the print must be finished. The AMS dries first; the print starts by itself once the AMS humidity is at the drying limit, and at the latest in time to be finished, whatever the humidity is then. It starts with nobody here: leave the bed empty and the plate on.</p>
+  <label>Finished by<input type="time" id="sdwt" value="08:00"></label>
+  <div id="sdmsg" role="status"></div>
+  <div class="row"><button id="sdno">Cancel</button><button id="sdchk">Check only</button><button id="sdwk">Wake Up &amp; Ready</button><button id="sdgo" class="main">Send</button></div></dialog>
+<dialog id="chat" aria-labelledby="ctitle"><div id="chead"><h2 id="ctitle">Talk to the Printer's Machine Spirit</h2><button id="cclose">Close</button></div>
+  <div id="clog" role="log" aria-live="polite"></div>
+  <div id="cq"><button>How is the print going?</button><button>What is in the AMS?</button><button>Any problem right now?</button></div>
+  <div id="catt" hidden><span id="cattn"></span><button id="cattx" aria-label="Remove the attachment">Remove</button></div>
+  <input type="file" id="cfile" hidden accept=".stl,.3mf,.obj,.amf,.ply,.jpg,.jpeg,.png">
+  <form id="cform"><button type="button" id="cadd" aria-label="Attach a model file or a picture" title="Attach a model file or a picture">+</button><input id="cin" maxlength="700" placeholder="Ask, paste a link, or attach" aria-label="Your question" autocomplete="off" enterkeyhint="send"><button class="main">Send</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q);
+const TH={RUNNING:'Printing',PAUSE:'Paused',FINISH:'Print finished',FAILED:'Stopped or failed',IDLE:'Idle',PREPARE:'Preparing',SLICING:'Preparing the file'};
+const HMS={'0300-9600-0003-0001':'the door sensor says the front door is open'};
+const MATS=['PLA','PETG','ABS','ASA','PLA-CF','PA-CF','PC','TPU'];
+let photoAt=null,busy=false,timer,tt,last=null,step='10',live=false,liveUrl=null,touching=false,drawn={},snapAt=0,snapTry=0;
+const el=(t,p={},...c)=>{const {data,...rest}=p,e=Object.assign(document.createElement(t),rest);for(const k in data||{})e.dataset[k]=data[k];e.append(...c);return e};
+function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
+function show(app){$('app').hidden=!app;$('login').hidden=app;if(!app)stopLive()}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Handy':'1'},body:JSON.stringify(b||{})});return [r.status,await r.json()]}
+const dur=m=>m==null?'–':(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min';
+const temp=t=>{const [a,b]=(t||'').split('/');return +b?a+' / '+b+' °C':(a||'–')+' °C'};
+const active=s=>['RUNNING','PAUSE','PREPARE','SLICING'].includes(s&&s.state);
+/* wide screens show camera, control and AMS side by side like the Device page of Bambu Studio; a phone shows one at a time */
+const wide=matchMedia('(min-width:1000px)'),DEV=['watch','control','filament'];let cur='watch';
+function tab(n){cur=n;const dev=DEV.includes(n),both=wide.matches&&dev;all('.tab').forEach(t=>t.hidden=both?!DEV.includes(t.id):t.id!=n);$('device').hidden=!dev;
+  all('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==n||(both&&b.dataset.tab=='watch')));if(live&&!both&&n!='watch'){stopLive();tick()}try{localStorage.tab=n}catch(e){}
+  if(n=='inventory')invLoad();if(n=='history')hisLoad();
+  if(n=='models'){recentLoad();if(!mdone)msearch(0)}
+  if(n=='prepare'){loadJobs();if(!proc)loadProc();requestAnimationFrame(drawView)}if(n=='preview')pollJob();if(n=='watch'&&!wide.matches&&last)tick()}
+wide.addEventListener('change',()=>tab(cur));
+all('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function lockAll(s){
+  const on=s&&s.online&&s.control&&!busy,act=active(s),st=s?s.state:'';
+  all('[data-act],[data-move],[data-set]').forEach(b=>{const a=b.dataset.act;
+    b.disabled=!on||('idle' in b.dataset&&act)||(a=='speed'&&!act)||(a=='pause'&&st!='RUNNING')||(a=='resume'&&st!='PAUSE')||(a=='stop'&&!act)||(a=='dry'&&act&&!s.dry_left)||(a=='unload'&&!(s.live||{}).loaded)});
+  all('[data-busy]').forEach(p=>p.hidden=!act);
+}
+async function send(act,arg,ask){
+  if(ask&&!confirm(ask)){drawn={};return tick()}
+  busy=true;lockAll(last);toast('Sending');
+  try{const [c,j]=await post('/api/do',{act,arg:String(arg??'')});toast(j.msg)}catch(x){toast('Not sent: the PC is not answering')}
+  busy=false;drawn={};tick()}
+/* a block is rebuilt only when its data changed, so a slider or a list is not pulled away while somebody uses it */
+function block(id,data,make){const k=JSON.stringify(data);if(drawn[id]===k||touching)return;drawn[id]=k;$(id).replaceChildren(...make())}
+const setrow=(name,hint,ctl)=>el('div',{className:'set'},el('div',{textContent:name}),el('div',{className:'dim',textContent:hint}),ctl);
+const sw=(name,hint,on,act,arg)=>{const b=el('button',{className:'sw',data:{set:''},onclick:()=>send(act,(arg?arg+':':'')+(on?'off':'on'))});b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.setAttribute('aria-label',name);return setrow(name,hint,b)};
+const pick=(name,hint,val,opts,act,arg)=>{const x=el('select',{data:{set:''},onchange:e=>send(act,(arg?arg+':':'')+e.target.value)},...opts.map(([v,t])=>el('option',{value:v,textContent:t,selected:v==val})));x.setAttribute('aria-label',name);return setrow(name,hint,x)};
+const LV=[['off','Off'],['low','Low'],['medium','Medium'],['high','High']];
+function drawSettings(s){const c=s.set||{},d=c.detectors||{},w=c.switches||{};
+  const det=(k,n,h)=>d[k]?[pick(n,h,d[k].on?d[k].level:'off',LV,'detector',k)]:[];
+  const swi=(k,n,h)=>k in w?[sw(n,h,w[k],'switch',k)]:[];
+  block('s1',[d,c.plate_check],()=>[...det('spaghetti','Spaghetti','Stops when the print comes loose'),...det('pileup','Waste chute','Stops when purged filament piles up'),...det('clump','Nozzle clump','Stops when filament sticks to the nozzle'),...det('airprint','Printing in air','Stops when no filament comes out'),sw('Plate type check','Checks the plate marker before a print',c.plate_check,'detector','plate')]);
+  block('s2',[w,c.door,c.heat_guard,c.purify],()=>[...('door' in c?[pick('When the front door opens','During a print',c.door,[[0,'Do nothing'],[1,'Warn'],[2,'Pause']],'door')]:[]),...swi('recovery','Step loss recovery','Carries on after a bump'),...swi('refill','Automatic refill','Switches to the same filament in another slot'),...swi('tangle','Tangle check','Pauses when the spool is stuck'),...swi('blob','Nozzle blob check',''),...swi('sound','Sounds',''),...('heat_guard' in c?[sw('Idle heating guard','Turns heaters off when left on',c.heat_guard,'heatguard')]:[]),...('purify' in c?[pick('Clean the air after a print','',c.purify,[[0,'Off'],[1,'Inside'],[2,'To outside']],'purify')]:[])]);
+  const y=s.auto_dry;$('s4box').hidden=!y;
+  if(y)block('s4',y,()=>[sw('Dry automatically','Starts by itself when the AMS is too humid',y.on,'autodry'),pick('Start when humidity is over','Checked every 5 minutes',y.limit,y.limits.map(n=>[n,n+'%']),'drylimit'),setrow('Drying program','The same for every filament',el('b',{textContent:y.filament+', '+y.temp+' °C, '+y.hours+' h'}))]);
+  block('s3',[c.ams_insert,c.ams_powerup,c.ams_remain,c.record,c.timelapse],()=>[sw('Read tag when a spool goes in','',c.ams_insert,'amsread','insert'),sw('Read tags at power on','',c.ams_powerup,'amsread','powerup'),sw('Estimate filament left','Bambu spools only',c.ams_remain,'amsread','remain'),sw('Record video','While printing',c.record,'record'),sw('Timelapse','',c.timelapse,'timelapse')]);
+}
+function edit(slot,a){$('dt').textContent='Filament in '+(slot=='EXT'?'the external holder':slot);
+  $('dm').replaceChildren(...MATS.filter(m=>m!='TPU'||slot=='EXT').map(m=>el('option',{textContent:m,selected:!!a&&a.type==m})));
+  $('dc').value='#'+((a&&/^[0-9A-F]{6}$/i.test(a.color||'')&&a.color)||'ffffff').toLowerCase();$('dlg').returnValue='';
+  $('dlg').onclose=()=>{if($('dlg').returnValue=='yes')send('filament',slot+':'+$('dm').value+':'+$('dc').value.slice(1))};$('dlg').showModal()}
+const paint=(e,a)=>{if(a.color&&/^[0-9A-F]{6}$/i.test(a.color))e.style.background='#'+a.color;return e};
+function draw(s){
+  last=s;const L=s.live||{},act=active(s);
+  $('conn').textContent=s.online?'Online':'Printer not reachable';$('dot').className=s.online?'on':'';
+  const fresh=Date.now()-snapAt<150000;   // a camera picture taken by this page in the last minutes beats the stored photo
+  if(!live&&!fresh&&s.photo_at&&s.photo_at!==photoAt){photoAt=s.photo_at;$('photo').src='/api/photo?t='+photoAt}
+  if(!live&&s.online&&(wide.matches||cur=='watch')&&Date.now()-snapTry>=60000){snapTry=Date.now();snap()}
+  if(!live&&!fresh)$('pat').textContent=s.photo_at?'Photo '+new Date(s.photo_at*1000).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'No photo yet';
+  if(s.state==null){$('state').textContent='No data from the printer yet, trying again';lockAll(s);return}
+  const codes=[...(s.hms||[])];if(s.print_error)codes.push(s.print_error);
+  $('alert').hidden=!codes.length;
+  block('alert',codes,()=>[el('div',{textContent:codes.length?'Printer code '+codes.map(c=>c+(HMS[c]?': '+HMS[c]:'')).join(', '):''}),...(s.print_error?[el('button',{textContent:'Clear message',data:{act:'clearerror',ask:'Clear this error message on the printer?'}})]:[])]);
+  $('state').textContent=TH[s.state]||s.state;$('state').className='st '+(s.state||'').toLowerCase();
+  $('pct').replaceChildren(String(s.percent??0),el('small',{textContent:'%'}));$('bar').value=s.percent??0;
+  $('eta').replaceChildren(...(act&&s.eta?[el('b',{textContent:dur(s.remaining_min)+' left'}),el('div',{className:'dim',textContent:'Done about '+s.eta})]:[]));
+  $('job').textContent=s.job||'';$('layer').textContent=(s.layer||'–').replace('/',' / ');
+  $('noz').textContent=$('noz2').textContent=temp(s.nozzle);$('bed').textContent=$('bed2').textContent=temp(s.bed);$('cha').textContent=$('cha2').textContent=L.chamber!=null?L.chamber+' °C':'–';
+  $('lock').hidden=!!s.control;
+  all('#speeds button').forEach(b=>b.setAttribute('aria-pressed',act&&b.dataset.name==s.speed));
+  all('#ducts button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.arg==L.duct);b.hidden=!(L.ducts||[]).includes(+b.dataset.arg)});
+  $('light').textContent=s.light?'Turn lamp off':'Turn lamp on';$('light').dataset.arg=s.light?'off':'on';
+  block('fans',L.fans,()=>Object.entries(L.fans||{}).map(([k,v])=>{const n={part:'Part fan',aux:'Side fan',chamber:'Chamber fan'}[k],o=el('span',{className:'num',textContent:v+'%'}),
+    r=el('input',{type:'range',min:0,max:100,step:10,value:v,data:{set:''},oninput:e=>{touching=true;o.textContent=e.target.value+'%'},onchange:e=>{touching=false;send('fan',k+':'+e.target.value,active(last)?'Change the '+n.toLowerCase()+' during the print?':'')}});
+    r.setAttribute('aria-label',n);return el('div',{className:'fan'},n,r,o)}));
+  const slots=s.ams||[];
+  block('strip',slots,()=>slots.map(a=>el('span',{className:a.active?'on':''},paint(el('i'),a),a.slot+' '+(a.empty?'empty':a.type||'?')+(a.active?', in use':''))));
+  amsInv();block('spools',[slots,L.loaded,ainvN],()=>[...slots,{slot:'EXT',ext:true}].map(a=>el('div',{className:'spool'+(a.slot==L.loaded?' on':'')},paint(el('div',{className:'col'}),a),el('div',{className:'in'},el('b',{textContent:a.ext?'External':a.slot+(a.empty?'':' '+(a.type||''))}),el('div',{className:'dim sub',textContent:a.slot==L.loaded?'In the nozzle':a.ext?'Holder at the back':a.empty?'Empty':a.name||'Ready'}),...amsLine(a),
+    el('div',{className:'acts'},...(a.ext||a.empty?[]:[el('button',{textContent:'Load',data:{act:'load',arg:a.slot,idle:'',ask:'Load '+a.slot+' into the nozzle?'}})]),el('button',{textContent:'Set filament',data:{act:'edit',arg:a.slot,idle:''}}),...(a.ext?[]:[el('button',{textContent:'Read tag',data:{act:'rfid',arg:a.slot,idle:''}})]))))));
+  $('hum').textContent=(s.humidity?'Humidity '+s.humidity+'%':'No humidity reading')+(s.dry_left?', drying for another '+dur(s.dry_left):'');
+  $('dry').textContent=s.dry_left?'Stop drying':'Dry at 45 °C for 12 h';$('dry').dataset.arg=s.dry_left?'off':'on';
+  block('objs',[s.objects,L.skipped],()=>(s.objects||[]).length>1?[el('h3',{textContent:'Objects'}),...s.objects.map(([id,n])=>{const gone=(L.skipped||[]).includes(id);return setrow(n,gone?'Skipped':'',gone?'':el('button',{textContent:'Skip',data:{act:'skip',arg:id,ask:'Stop printing "'+n+'"? The others go on. This cannot be undone.'}}))})]:[]);
+  drawSettings(s);
+  block('info',[L.nozzle_size,L.usb,L.wifi,L.door_open],()=>[['Nozzle',(L.nozzle_size||'?')+' mm'],['USB stick',L.usb?'In':'None'],['Wi-Fi',L.wifi||'–'],['Door sensor',L.door_open?'Open':'Closed']].map(([a,b])=>el('div',{},el('dt',{textContent:a}),el('dd',{textContent:b}))));
+  lockAll(s);
+}
+/* the spool our inventory places in each AMS slot: its code and what is left (start weight minus every logged print) */
+let AINV=null,ainvN=0,ainvAt=0;
+async function amsInv(){if(Date.now()-ainvAt<120000)return;ainvAt=Date.now();
+  try{const d=await getj('/api/inventory'),m={};for(const x of d.spools)if(/^[A-D][1-4]$/.test(x.where||'')&&x.status!='empty')m[x.where]=x;AINV=m;ainvN++}catch(e){}}
+function amsLine(a){if(a.ext||a.empty||!AINV)return [];const x=AINV[a.slot];if(!x)return [el('div',{className:'inv',textContent:'No inventory spool is noted for this slot'})];
+  const same=!a.type||String(x.material||'').toUpperCase().includes(a.type.toUpperCase());
+  return [el('div',{className:'inv'},el('b',{textContent:x.code}),'about '+x.left_g+' g left'+(x.start_g?' ('+Math.round(100*x.left_g/x.start_g)+'%)':'')+(same?'':'. Inventory says '+x.material+': check'))]}
+async function tick(){
+  clearTimeout(timer);
+  try{const r=await fetch('/api/status');if(r.status==401){$('sso').hidden=!(await r.json()).sso;show(false);return}
+    if(!r.ok)throw 0;const s=await r.json();show(true);draw(s)}
+  catch(e){$('conn').textContent='PC not answering, trying again';$('dot').className='';lockAll(null)}
+  if(!document.hidden)timer=setTimeout(tick,wide.matches||DEV.includes(cur)?3000:9000);
+}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function liveLoop(){
+  while(live&&!document.hidden){
+    try{const r=await fetch('/api/frame');if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob());if(!live){URL.revokeObjectURL(u);return}
+      $('photo').src=u;if(liveUrl)URL.revokeObjectURL(liveUrl);liveUrl=u;$('pat').textContent='Live'}
+    catch(e){if(live)$('pat').textContent='No live picture, trying again';await nap(3000)}
+    await nap(350);
+  }
+  if(live){stopLive();tick()}}
+// Not live: one fresh camera picture every minute while the page is open (the camera runs only for that picture).
+async function snap(){
+  try{const r=await fetch('/api/frame');if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob());if(live||document.hidden){URL.revokeObjectURL(u);return}
+    $('photo').src=u;if(liveUrl)URL.revokeObjectURL(liveUrl);liveUrl=u;snapAt=Date.now();photoAt=null;
+    $('pat').textContent='Camera '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+', refreshes every minute'}
+  catch(e){}
+}
+function stopLive(){live=false;photoAt=null;snapAt=0;snapTry=0;$('live').textContent='Live'}
+$('live').onclick=()=>{if(live){stopLive();tick()}else{live=true;$('live').textContent='Stop live';$('pat').textContent='Connecting';liveLoop()}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.step){step=d.step;all('[data-step]').forEach(x=>x.setAttribute('aria-pressed',x==b));return}
+  if('move' in d)return send('move',d.move+step);
+  if(d.act=='edit')return edit(d.arg,(last.ams||[]).find(a=>a.slot==d.arg));
+  if(d.act)send(d.act,d.from?$(d.from).value:d.arg,d.ask)});
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('lmsg').textContent='';
+  try{const [c,j]=await post('/api/login',{code:$('code').value});if(c==200){$('code').value='';tick()}else $('lmsg').textContent=j.msg}
+  catch(x){$('lmsg').textContent='The PC is not answering. Try again.'}});
+$('out').onclick=async()=>{try{await post('/api/logout')}catch(x){}tick()};
+document.querySelector('[data-step="10"]').click();
+{const e=new URLSearchParams(location.search).get('sso');if(e){history.replaceState(null,'','/');
+  $('lmsg').textContent=e=='account'?'That account is not allowed. Use your @aftershoot.co.th account.':'Sign-in did not work. Try again.'}}
+/* ---- Prepare and Preview, as in Bambu Studio: a model goes on the plate, this PC slices it with Bambu Studio's own
+   engine, and the print is sent through the API. Nothing is chosen for the user: every filament gets its slot by hand. ---- */
+const LH=[['0.08','0.08 mm Extra Fine'],['0.12','0.12 mm Fine'],['0.16','0.16 mm Optimal'],['0.2','0.20 mm Standard'],['0.24','0.24 mm Draft']];
+const SMAT=['PLA','PETG','ABS','ASA','PLA-CF','PETG-CF','PC','PA','TPU'];
+const BED=256;let pf=null,jobId=null,jobNow=null,jt=null;
+$('pmat').append(...SMAT.map(m=>el('option',{value:m,textContent:m})));
+$('plh').append(...LH.map(([v,t])=>el('option',{value:v,textContent:t,selected:v=='0.2'})));
+const getj=async u=>{const r=await fetch(u);if(!r.ok)throw r.status;return r.json()};
+/* Models: MakerWorld answers a search through the PC; the other sites refuse programs, so they get a link with the same words */
+const SITES=[['MakerWorld','Bambu Lab, print profiles ready to print',q=>'https://makerworld.com/en/search/models?keyword='+q],
+  ['Printables','Parts, tools, things for the house',q=>'https://www.printables.com/search/models?q='+q],
+  ['Thingiverse','A very large number of free models',q=>'https://www.thingiverse.com/search?q='+q+'&type=things'],
+  ['Thangs','Search by words and by 3D shape',q=>'https://thangs.com/search/'+q+'?scope=all'],
+  ['Cults3D','Good-looking models, free and paid',q=>'https://cults3d.com/en/search?q='+q],
+  ['MyMiniFactory','Figures and characters',q=>'https://www.myminifactory.com/search#/?query='+q],
+  ['Creality Cloud','All kinds of models',q=>'https://www.crealitycloud.com/search?keyword='+q],
+  ['CGTrader','Professional 3D models, not all printable',q=>'https://www.cgtrader.com/3d-print-models?keywords='+q],
+  ['Yeggi','Search engine over many sites',q=>'https://www.yeggi.com/q/'+q+'/'],
+  ['STLFinder','Search engine over many sites',q=>'https://www.stlfinder.com/3dmodels/?search='+q]];
+async function recentLoad(){let r;try{r=await getj('/api/recent')}catch(x){return}
+  $('rbox').hidden=!r.length;$('rtot').textContent=r.length?'last '+r.length:'';
+  $('rlist').replaceChildren(...r.map(j=>el('div',{className:'mc'},
+    j.pic?el('img',{src:'/api/recent/'+j.pic,alt:'',loading:'lazy',decoding:'async',onerror:e=>e.target.replaceWith(el('div',{className:'none',textContent:'No picture'}))}):el('div',{className:'none',textContent:'No picture'}),
+    el('div',{},el('b',{textContent:j.name}),el('small',{textContent:j.at}),
+      ...(j.grams?[el('small',{textContent:(j.hours>=1?Math.floor(j.hours)+' h ':'')+Math.round(j.hours%1*60)+' min · '+j.grams+' g'})]:[]),
+      ...(j.colors.length?[el('div',{className:'dots'},...j.colors.map(c=>el('i',{title:c[1],style:'background:#'+c[0]})))]:[])))))}
+/* Inventory: the filament report (same numbers as the Google Sheet) and the next free code per material */
+const ICOL=[['BK','black'],['WH','white'],['GY','grey'],['BL','blue'],['RD','red'],['OR','orange'],['YL','yellow'],['YG','yellow-green'],['BR','brown'],['SK','skin'],['PK','pink'],['PU','purple'],['CL','clear'],['MC','multicolour'],['SV','silver'],['GD','gold']];
+let INV=null,ifil='';
+const IHEX={BK:'#1a1a1a',WH:'#f4f4f4',GY:'#8e9089',BL:'#1f5fbf',RD:'#d7262e',OR:'#f27a1a',YL:'#f4d21f',YG:'#b5d334',BR:'#7a4b2a',SK:'#e8b796',PK:'#f29ac0',PU:'#7b3fa0',CL:'#e6ecef',MC:'#888888',SV:'#b8bcc0',GD:'#c9a227'};let ihexSet=false;
+function invCode(){const n=INV&&INV.next.find(x=>x.prefix==$('imat').value),c=n?n.prefix+'-'+n.number+'-'+$('icol').value:'';$('icode').textContent=c;
+  $('iaddb').textContent=c?'Add spool '+c:'Add spool';if(!ihexSet)$('ihex').value=IHEX[$('icol').value]||'#888888'}
+$('ihex').oninput=()=>{ihexSet=true};
+$('iadd').onsubmit=async e=>{e.preventDefault();const code=$('icode').textContent,b=$('iaddb');if(!code||!confirm('Add '+code+' to the inventory?'))return;b.disabled=true;
+  try{const [c,a]=await post('/api/inventory',{prefix:$('imat').value,cc:$('icol').value,brand:$('ibrand').value,material:$('itype').value,colour:$('icname').value,
+      hex:ihexSet?$('ihex').value:'',start_g:$('ig').value,price_thb:$('iprice').value,shop:$('ishop').value,notes:$('inote').value});
+    if(!a.ok)toast(a.msg||'Not added');else{toast('Added '+a.code+'. Write this code on the spool.');$('iadd').reset();ihexSet=false;await invLoad()}}
+  catch(x){toast('The PC is not answering')}b.disabled=false};
+/* History: every print in the print log, with its summary page (the Google Slides look), the last camera photo and the model files */
+let HIS=null;
+async function hisLoad(){try{HIS=await getj('/api/history')}catch(x){$('hmsg').textContent='The print log cannot be read from the PC.';return}hisDraw()}
+async function hisOpen(m,b){const was=b.textContent;b.disabled=true;b.textContent='Loading';
+  try{const r=await fetch('/api/history/file/'+m.file);if(!r.ok)throw 0;const f=new File([await r.blob()],m.name);tab('prepare');await prepLoad(f);if(m.sliced)$('pslice').click()}
+  catch(x){toast('The file cannot be read from the PC')}b.disabled=false;b.textContent=was}
+function hisDraw(){if(!HIS)return;const q=$('hq').value.trim().toLowerCase(),rows=HIS.filter(h=>!q||[h.title,h.date,h.spools,h.status,h.folder].join(' ').toLowerCase().includes(q));
+  $('htot').textContent=rows.length+' of '+HIS.length;$('hmsg').textContent=rows.length?'':HIS.length?'No print matches.':'No print is logged yet.';
+  const pic=(t,alt)=>el('img',{alt,loading:'lazy',data:{src:'/api/history/file/'+t}}),dd=(t,v)=>v==null||v===''?[]:[el('div',{},el('dt',{textContent:t}),el('dd',{textContent:String(v)}))];
+  $('hlist').replaceChildren(...rows.map(h=>el('details',{className:'is hs'},
+    el('summary',{},el('b',{textContent:'#'+h.n}),el('span',{className:'nm'},h.title,el('small',{className:/fail/i.test(h.status)?'bad':'',textContent:h.date+' · '+h.status})),
+      el('span',{className:'lf'},h.grams==null?'':h.grams+' g',el('small',{textContent:h.hours==null?'':h.hours+' h'}))),
+    el('div',{className:'hb'},
+      ...(h.card?[el('div',{},el('h3',{textContent:'Summary page'}),pic(h.card,'Summary page of '+h.title))]:
+        [el('dl',{},...dd('Filament',h.grams==null?null:h.grams+' g'),...dd('Spools',h.spools),...dd('Print time',h.hours==null?null:h.hours+' h'),...dd('Electricity (est.)',h.kwh==null?null:h.kwh+' kWh'+(h.power_thb==null?'':' · ฿'+h.power_thb)))]),
+      ...(h.photo?[el('div',{},el('h3',{textContent:'Last photo from the printer camera'}),pic(h.photo,'Printer camera photo at the end of '+h.title))]:[el('p',{className:'dim',textContent:'No camera photo is kept for this print.'})]),
+      el('div',{},el('h3',{textContent:'Model files'+(h.folder?' · '+h.folder:'')}),...(h.models.length?h.models.map(m=>el('div',{className:'hm'},
+        el('span',{},m.name,el('small',{textContent:m.mb+' MB'})),el('button',{textContent:m.sliced?'Open in Preview':'Open in Prepare',onclick:e=>hisOpen(m,e.target)}))):
+        [el('p',{className:'dim',textContent:'No model file is kept for this print.'})]))))));
+  all('#hlist details').forEach(d=>d.ontoggle=()=>{if(d.open)d.querySelectorAll('img[data-src]').forEach(i=>{if(!i.src)i.src=i.dataset.src})})}
+$('hq').oninput=hisDraw;
+function invDraw(){if(!INV)return;const q=$('iq').value.trim().toLowerCase(),pre={PLA:'PLA',PETG:'PET',TPU:'TPU',ASA:'ASA'}[ifil]||'';
+  const rows=INV.spools.filter(s=>(!pre||s.code.startsWith(pre))&&(!q||[s.code,s.brand,s.material,s.colour,s.where,s.status].join(' ').toLowerCase().includes(q)));
+  $('itot').textContent=rows.length+' of '+INV.spools.length;$('imsg').textContent=rows.length?'':'No spool matches.';
+  const dd=(t,v)=>v===''||v==null?[]:[el('div',{},el('dt',{textContent:t}),el('dd',{textContent:String(v)}))];
+  $('ilist').replaceChildren(...rows.map(s=>{const c=s.settings,pct=s.start_g?Math.round(100*s.left_g/s.start_g):0;
+    return el('details',{className:'is'+(s.status=='empty'?' empty':'')},
+      el('summary',{},el('i',{style:'background:'+(/^#[0-9a-f]{6}$/i.test(s.hex)?s.hex:'#888')}),el('b',{textContent:s.code}),
+        el('span',{className:'nm'},s.colour||'',el('small',{textContent:[s.brand,s.material].filter(Boolean).join(' · ')})),
+        el('span',{className:'lf'},s.status=='empty'?'empty':s.left_g+' g',el('small',{textContent:s.where&&s.where!='shelf'?'in '+s.where:s.status=='empty'?'':pct+'%'}))),
+      el('dl',{},...dd('Location',s.where),...dd('Status',s.status),...dd('Left (g, est.)',s.left_g+' of '+s.start_g),...dd('Price (THB)',s.price),...dd('THB/g',s.per_g),
+        ...dd('Bought',s.bought),...dd('Received',s.received),...dd('Settings status',c.status),...dd('Bambu Studio preset',c.preset),
+        ...dd('Nozzle first layer (C)',c.nozzle_first_c),...dd('Nozzle other layers (C)',c.nozzle_c),...dd('Bed Textured PEI (C)',c.bed_textured_pei_c),
+        ...dd('Bed Cool Plate SuperTack (C)',c.bed_cool_supertack_c),...dd('Fan %',c.fan_pct),...dd('Max vol. speed (mm3/s)',c.max_flow_mm3s),
+        ...dd('Flow ratio',c.flow_ratio),...dd('Label temps',c.label),...dd('Shop',s.shop)),
+      ...(c.notes?[el('p',{textContent:'Settings: '+c.notes})]:[]),...(s.notes?[el('p',{textContent:s.notes})]:[]),
+      ...(s.buy_url?[el('p',{},el('a',{href:s.buy_url,target:'_blank',rel:'noopener noreferrer',textContent:'Buy link ↗'}))]:[]),
+      ...(s.label?[el('img',{alt:'Label photo of '+s.code,loading:'lazy',data:{src:'/api/inventory/label/'+s.code}})]:[]))}));
+  all('#ilist details').forEach(d=>d.ontoggle=()=>{const i=d.querySelector('img[data-src]');if(d.open&&i&&!i.src)i.src=i.dataset.src})}
+async function invLoad(){try{INV=await getj('/api/inventory')}catch(x){$('imsg').textContent='The inventory cannot be read from the PC.';return}
+  $('iupd').textContent=INV.updated?'updated '+INV.updated:'';
+  $('inext').replaceChildren(...INV.next.map(n=>el('div',{},el('small',{textContent:n.material}),el('b',{textContent:n.prefix+'-'+n.number}),el('small',{textContent:'last used '+n.last}))));
+  if(!$('imat').options.length){$('imat').replaceChildren(...INV.next.map(n=>el('option',{value:n.prefix,textContent:n.material})));
+    $('icol').replaceChildren(...ICOL.map(([c,t])=>el('option',{value:c,textContent:c+' · '+t})));
+    $('iseg').replaceChildren(...['All','PLA','PETG','TPU','ASA'].map((t,i)=>el('button',{textContent:t,data:{f:i?t:''}})));$('iseg').firstChild.setAttribute('aria-pressed','true')}
+  invCode();invDraw()}
+$('imat').onchange=$('icol').onchange=invCode;$('iq').oninput=invDraw;
+$('iseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ifil=b.dataset.f;all('#iseg button').forEach(x=>x.setAttribute('aria-pressed',x==b?'true':'false'));invDraw()};
+let mdone=false,mpg=0,mbusy=false;const kfmt=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':String(n);
+function msites(){const q=encodeURIComponent($('mq').value.trim());
+  $('msites').replaceChildren(...SITES.map(([n,d,u])=>el('a',{href:q?u(q):new URL(u('x')).origin+'/',target:'_blank',rel:'noopener noreferrer'},el('b',{textContent:n+' ↗'}),el('span',{textContent:d}))))}
+async function msearch(pg){if(mbusy)return;mbusy=true;mdone=true;mpg=pg;msites();$('mmsg').textContent='Searching';
+  let j;try{const r=await fetch('/api/models?q='+encodeURIComponent($('mq').value.trim())+'&sort='+$('msort').value+'&page='+pg);j=await r.json()}catch(x){j={ok:false,msg:'The PC is not answering.'}}
+  mbusy=false;const it=j.items||[];
+  $('mlist').replaceChildren(...it.map(m=>el('a',{className:'mc',href:m.url,target:'_blank',rel:'noopener noreferrer'},
+    ...(m.cover?[el('img',{src:m.cover+'?x-oss-process=image/resize,w_400/format,webp',alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',onerror:e=>{const i=e.target;if(i.src!=m.cover)i.src=m.cover;else i.remove()}})]:[]),
+    el('div',{},el('b',{textContent:m.title}),el('small',{textContent:m.by}),el('small',{textContent:'♥ '+kfmt(m.likes)+' · ↓ '+kfmt(m.downloads)})))));
+  $('mmsg').textContent=!j.ok?j.msg||'No answer':it.length?'':'Nothing found on MakerWorld. Try the other sites below.';
+  $('mtot').textContent=j.ok&&j.total?kfmt(j.total)+' on MakerWorld · page '+(pg+1):'';
+  $('mpage').hidden=!(j.ok&&(pg>0||it.length==20));$('mprev').disabled=pg<1;$('mnext').disabled=it.length<20;if(pg)$('models').scrollIntoView()}
+$('mf').onsubmit=e=>{e.preventDefault();$('mq').blur();msearch(0)};$('msort').onchange=()=>msearch(0);$('mq').oninput=msites;
+$('mprev').onclick=()=>msearch(mpg-1);$('mnext').onclick=()=>msearch(mpg+1);
+/* the Process panel: Bambu Studio's own tabs and setting names; values start at the preset's and a changed one is marked */
+let proc=null,mods={},pg='Quality',pq='',shut={};
+async function loadProc(){if(!proc)$('pprof').textContent='Reading the settings from Bambu Studio on the PC';try{proc=await getj('/api/process?layer='+$('plh').value)}catch(x){proc=null}drawProc()}
+function setp(it,v){v=String(v).trim();const k=it.kind;
+  if(k=='num'||k=='int'||k=='pct'||k=='fop'){const pc=k=='fop'&&v.endsWith('%'),f=parseFloat(v),lo=it.lo??-1e5,hi=it.hi??1e5;
+    if(!/^-?\d*\.?\d+%?$/.test(v)||(v.endsWith('%')&&!pc&&k!='pct')||isNaN(f)||(!pc&&(f<lo||f>hi))||(k=='int'&&f!=Math.round(f))){
+      toast(it.label+': '+(k=='int'?'a whole number':'a number')+(it.lo!=null||it.hi!=null?' from '+(it.lo??'any')+' to '+(it.hi??'any'):'')+(it.unit?' '+it.unit:''));return drawProc()}
+    v=String(f)+(pc?'%':'');if(!pc&&!String(it.value).endsWith('%')&&f===parseFloat(it.value))v=it.value}
+  if(v==it.value)delete mods[it.key];else mods[it.key]=v;drawProc()}
+function drawProc(){const box=$('pset'),n=Object.keys(mods).length;$('preset').hidden=!n||!proc;$('ptabs').hidden=!proc;
+  if(!proc){$('pprof').textContent='';return box.replaceChildren(el('span',{className:'dim',textContent:'The settings cannot be read from the PC right now. Slicing would use the preset as it is.'}))}
+  $('pprof').textContent=proc.profile+(n?' · '+n+' changed':'');
+  $('ptabs').replaceChildren(...proc.pages.map(g=>{const c=g.groups.some(x=>x.items.some(i=>i.key in mods)),b=el('button',{textContent:g.name+(c?' •':''),onclick:()=>{pg=g.name;drawProc()}});b.setAttribute('aria-pressed',g.name==pg);return b}));
+  const page=proc.pages.find(x=>x.name==pg)||proc.pages[0];
+  const line=it=>{const ch=it.key in mods,v=ch?mods[it.key]:it.value;let c;
+    if(it.kind=='bool'){c=el('button',{className:'sw',onclick:()=>setp(it,v=='1'?'0':'1')});c.setAttribute('role','switch');c.setAttribute('aria-checked',v=='1')}
+    else if(it.kind=='enum'){const o=it.options.some(([a])=>a==it.value)?it.options:[[it.value,it.value||'Default'],...it.options];
+      c=el('select',{onchange:e=>setp(it,e.target.value)},...o.map(([a,b])=>el('option',{value:a,textContent:b,selected:a==v})))}
+    else if(it.kind=='fop')c=el('input',{type:'text',value:v,inputMode:'decimal',autocomplete:'off',onchange:e=>setp(it,e.target.value)});
+    else c=el('input',{type:'number',value:v,step:it.kind=='int'?1:'any',inputMode:'decimal',onchange:e=>setp(it,e.target.value)});
+    c.setAttribute('aria-label',it.label);
+    return el('div',{className:'ps'+(ch?' ch':''),title:it.tip||''},el('span',{textContent:it.label+(it.unit?' ('+it.unit+')':it.kind=='fop'?' (mm or %)':'')}),c,
+      ch?el('button',{className:'rs',textContent:'↺',title:'Back to the preset value: '+it.value,onclick:()=>setp(it,it.value)}):el('span'))};
+  const phone=!wide.matches,q=phone?pq.trim().toLowerCase():'';$('ptabs').hidden=!proc||!!q;
+  if(q){const hit=proc.pages.flatMap(p=>p.groups.flatMap(g=>g.items.filter(i=>(i.label+' '+g.name+' '+i.key.replace(/_/g,' ')).toLowerCase().includes(q)).map(i=>[p.name+' · '+g.name,i])));
+    let was='';return box.replaceChildren(...(hit.length?hit.flatMap(([h,i])=>[...(h!=was?[el('h3',{textContent:was=h,style:'padding:12px 0 2px'})]:[]),line(i)]):[el('p',{className:'dim',textContent:'No setting with that name.',style:'margin:14px 0'})]))}
+  box.replaceChildren(...page.groups.flatMap((g,gi)=>{const k=page.name+'/'+g.name,off=phone&&g.name&&(k in shut?shut[k]:gi>0),c=g.items.filter(i=>i.key in mods).length;
+    const head=!g.name?[]:phone?[el('h3',{},(b=>{b.setAttribute('aria-expanded',!off);return b})(el('button',{onclick:()=>{shut[k]=!off;drawProc()}},el('span',{textContent:g.name+(c?' •':'')}),el('small',{textContent:g.items.length+(off?' ▸':' ▾')}))))]:[el('h3',{textContent:g.name})];
+    return [...head,...(off?[]:g.items.map(line))]}))}
+$('pq').oninput=e=>{pq=e.target.value;drawProc()};wide.addEventListener('change',()=>{if(proc)drawProc()});
+$('plh').onchange=loadProc;$('preset').onclick=()=>{mods={};drawProc()};
+/* the plate in 3D: plain WebGL, drag to turn, wheel or pinch-free buttons are not needed for a look */
+const V={yaw:-.65,pitch:.6,dist:640,tz:20,n:0,gl:null,ok:false};
+function mul(a,b){const r=new Float32Array(16);for(let c=0;c<4;c++)for(let i=0;i<4;i++)r[c*4+i]=a[i]*b[c*4]+a[4+i]*b[c*4+1]+a[8+i]*b[c*4+2]+a[12+i]*b[c*4+3];return r}
+function glInit(){const gl=$('view').getContext('webgl',{antialias:true});if(!gl)return;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec3 n;uniform mat4 m;varying vec3 v;void main(){v=n;gl_Position=m*vec4(p,1.);}'));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;uniform vec3 c;uniform float f;void main(){float l=mix(1.,.38+.62*abs(dot(normalize(v),normalize(vec3(.35,-.5,.8)))),f);gl_FragColor=vec4(c*l,1.);}'));
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return;gl.useProgram(p);
+  V.gl=gl;V.um=gl.getUniformLocation(p,'m');V.uc=gl.getUniformLocation(p,'c');V.uf=gl.getUniformLocation(p,'f');V.ap=gl.getAttribLocation(p,'p');V.an=gl.getAttribLocation(p,'n');
+  const b=[],q=(x,y,z)=>b.push(x,y,z,0,0,1);q(0,0,-.3);q(BED,0,-.3);q(BED,BED,-.3);q(0,0,-.3);q(BED,BED,-.3);q(0,BED,-.3);
+  for(let i=0;i<=BED;i+=32){q(i,0,0);q(i,BED,0);q(0,i,0);q(BED,i,0)}V.gridN=b.length/6-6;
+  V.bed=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,V.bed);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b),gl.STATIC_DRAW);
+  V.mesh=gl.createBuffer();gl.enable(gl.DEPTH_TEST);V.ok=true}
+/* the view cube: the same turn and tilt as the plate, drawn flat; a tap on a side looks from that side */
+const CUBE=[['Top',[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],[0,1.5]],['Bottom',[0,0,-1],[[-1,1,-1],[1,1,-1],[1,-1,-1],[-1,-1,-1]],null],
+  ['Front',[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]],[0,.05]],['Back',[0,1,0],[[1,1,-1],[-1,1,-1],[-1,1,1],[1,1,1]],[3.1416,.05]],
+  ['Right',[1,0,0],[[1,-1,-1],[1,1,-1],[1,1,1],[1,-1,1]],[1.5708,.05]],['Left',[-1,0,0],[[-1,1,-1],[-1,-1,-1],[-1,-1,1],[-1,1,1]],[-1.5708,.05]]];
+let cubeHit=[];
+function inPoly(x,y,q){let s=0;for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],c=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);if(c){if(s&&Math.sign(c)!=s)return false;s=Math.sign(c)}}return true}
+function drawCube(){const c=$('vc'),W=c.clientWidth;if(!W)return;const k=devicePixelRatio||1;if(c.width!=W*k){c.width=c.height=W*k}
+  const g=c.getContext('2d');g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,W);
+  const cy=Math.cos(V.yaw),sy=Math.sin(V.yaw),cp=Math.cos(V.pitch),sp=Math.sin(V.pitch),S=W*.25,
+    r=[cy,sy,0],u=[-sp*sy,sp*cy,cp],b=[cp*sy,-cp*cy,sp],dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2],
+    P=v=>[W*.52+dot(v,r)*S,W*.48-dot(v,u)*S];
+  const o=[-1.25,-1.25,-1.25];g.lineWidth=2;for(const [d,col,n] of [[[1,0,0],'#d9534f','X'],[[0,1,0],'#5cb85c','Y'],[[0,0,1],'#6b7cff','Z']]){
+    const a=P(o),e=P([o[0]+d[0]*2.9,o[1]+d[1]*2.9,o[2]+d[2]*2.9]);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(e[0],e[1]);g.stroke();
+    g.font='11px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n,e[0]+(e[0]-a[0])*.09,e[1]+(e[1]-a[1])*.09)}
+  cubeHit=[];for(const [name,n,q,to] of CUBE){const f=dot(n,b);if(f<=.02)continue;const pts=q.map(P);
+    g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();const l=Math.round(150+70*f);
+    g.fillStyle='rgb('+l+','+l+','+l+')';g.fill();g.strokeStyle='#8a8f92';g.lineWidth=1;g.stroke();
+    if(f>.3){const m=P(n);g.fillStyle='#222';g.font=Math.round(W*.115)+'px system-ui,sans-serif';g.fillText(name,m[0],m[1])}
+    if(to)cubeHit.push({q:pts,to,f})}
+  cubeHit.sort((a,z)=>z.f-a.f)}
+function drawView(){drawCube();if(!V.gl)glInit();if(!V.ok)return;const gl=V.gl,c=$('view'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  const d=Math.min(devicePixelRatio||1,2);if(c.width!=w*d|0||c.height!=h*d|0){c.width=w*d|0;c.height=h*d|0}
+  gl.viewport(0,0,c.width,c.height);gl.clearColor(...(document.documentElement.dataset.theme=='dark'?[.15,.16,.17,1]:[.42,.44,.45,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const t=[BED/2,BED/2,V.tz],cp=Math.cos(V.pitch),e=[t[0]+V.dist*cp*Math.sin(V.yaw),t[1]-V.dist*cp*Math.cos(V.yaw),t[2]+V.dist*Math.sin(V.pitch)];
+  const nrm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const f=nrm([t[0]-e[0],t[1]-e[1],t[2]-e[2]]),s=nrm(cr(f,[0,0,1])),u=cr(s,f),fo=1/Math.tan(.3),nr=5,fr=6000;
+  const view=new Float32Array([s[0],u[0],-f[0],0,s[1],u[1],-f[1],0,s[2],u[2],-f[2],0,-dt(s,e),-dt(u,e),dt(f,e),1]);
+  const per=new Float32Array([fo/(w/h),0,0,0,0,fo,0,0,0,0,(fr+nr)/(nr-fr),-1,0,0,2*fr*nr/(nr-fr),0]);
+  gl.uniformMatrix4fv(V.um,false,mul(per,view));
+  const bind=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(V.ap);gl.vertexAttribPointer(V.ap,3,gl.FLOAT,false,24,0);if(V.an>=0){gl.enableVertexAttribArray(V.an);gl.vertexAttribPointer(V.an,3,gl.FLOAT,false,24,12)}};
+  bind(V.bed);gl.uniform1f(V.uf,0);gl.uniform3f(V.uc,.26,.28,.29);gl.drawArrays(gl.TRIANGLES,0,6);gl.uniform3f(V.uc,.42,.45,.46);gl.drawArrays(gl.LINES,6,V.gridN);
+  if(V.n){bind(V.mesh);gl.uniform1f(V.uf,1);gl.uniform3f(V.uc,0,.68,.26);gl.drawArrays(gl.TRIANGLES,0,V.n)}}
+function parseSTL(buf){const dv=new DataView(buf);
+  if(buf.byteLength>=84){const n=dv.getUint32(80,true);if(84+50*n===buf.byteLength){const t=new Float32Array(n*9);for(let i=0;i<n;i++)for(let k=0;k<9;k++)t[i*9+k]=dv.getFloat32(96+i*50+k*4,true);return t}}
+  const a=[],re=/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g,s=new TextDecoder().decode(buf);let m;while((m=re.exec(s)))a.push(+m[1],+m[2],+m[3]);return new Float32Array(a.slice(0,a.length-a.length%9))}
+/* a 3MF is a zip: read the .model files (the browser unpacks them), then follow build items and components with their transforms */
+async function unzip(buf,want){const dv=new DataView(buf),u=new Uint8Array(buf),td=new TextDecoder(),out={};let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!=0x06054b50)e--;if(e<0)throw 0;let n=dv.getUint16(e+10,true),o=dv.getUint32(e+16,true);
+  for(let i=0;i<n&&dv.getUint32(o,true)==0x02014b50;i++){const m=dv.getUint16(o+10,true),cs=dv.getUint32(o+20,true),us=dv.getUint32(o+24,true),nl=dv.getUint16(o+28,true),
+      lo=dv.getUint32(o+42,true),name=td.decode(u.subarray(o+46,o+46+nl));o+=46+nl+dv.getUint16(o+30,true)+dv.getUint16(o+32,true);
+    if(!want(name)||us>400*1024*1024)continue;const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u.subarray(ds,ds+cs);
+    out['/'+name.replace(/^\/+/,'')]=m==0?td.decode(raw):await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
+  return out}
+async function parse3MF(buf){const files=await unzip(buf,n=>/\.model$/i.test(n)),objs={},tris=[];let root=null;
+  const T=t=>{const a=(t||'').trim().split(/\s+/).map(Number);return a.length==12&&a.every(isFinite)?a:[1,0,0,0,1,0,0,0,1,0,0,0]};
+  const mul=(a,b)=>{const r=[];for(let i=0;i<4;i++){const A=i<3?[a[i*3],a[i*3+1],a[i*3+2],0]:[a[9],a[10],a[11],1];for(let j=0;j<3;j++)r.push(A[0]*b[j]+A[1]*b[3+j]+A[2]*b[6+j]+A[3]*b[9+j])}return r};
+  for(const p in files){const d=new DOMParser().parseFromString(files[p],'application/xml');if(/3dmodel\.model$/i.test(p))root=[p,d];
+    for(const o of d.getElementsByTagName('object'))objs[p+'#'+o.getAttribute('id')]={
+      vs:[...o.getElementsByTagName('vertex')].map(v=>[+v.getAttribute('x'),+v.getAttribute('y'),+v.getAttribute('z')]),
+      ts:[...o.getElementsByTagName('triangle')].map(t=>[+t.getAttribute('v1'),+t.getAttribute('v2'),+t.getAttribute('v3')]),
+      cs:[...o.getElementsByTagName('component')].map(c=>[c.getAttribute('p:path')||p,c.getAttribute('objectid'),T(c.getAttribute('transform'))])}}
+  const put=(p,id,M,d)=>{const o=objs[p+'#'+id];if(!o||d>8)return;
+    for(const t of o.ts){if(tris.length>9e6)return;const a=o.vs[t[0]],b=o.vs[t[1]],c=o.vs[t[2]];if(!a||!b||!c)continue;
+      for(const v of [a,b,c])tris.push(v[0]*M[0]+v[1]*M[3]+v[2]*M[6]+M[9],v[0]*M[1]+v[1]*M[4]+v[2]*M[7]+M[10],v[0]*M[2]+v[1]*M[5]+v[2]*M[8]+M[11])}
+    for(const c of o.cs)put(c[0],c[1],mul(c[2],M),d+1)};
+  const items=root?[...root[1].getElementsByTagName('item')].filter(i=>i.getAttribute('printable')!='0'):[];
+  if(items.length)for(const i of items)put(i.getAttribute('p:path')||root[0],i.getAttribute('objectid'),T(i.getAttribute('transform')),0);
+  else for(const k in objs){const j=k.lastIndexOf('#');put(k.slice(0,j),k.slice(j+1),T(''),0)}
+  return new Float32Array(tris)}
+function parseOBJ(buf){const vs=[],t=[];for(const l of new TextDecoder().decode(buf).split('\n')){
+    if(l[0]=='v'&&l[1]==' '){const a=l.trim().split(/\s+/);vs.push([+a[1],+a[2],+a[3]])}
+    else if(l[0]=='f'&&l[1]==' '){const a=l.trim().split(/\s+/).slice(1).map(x=>{const i=parseInt(x);return vs[i<0?vs.length+i:i-1]});
+      for(let i=1;i+1<a.length&&t.length<9e6;i++)if(a[0]&&a[i]&&a[i+1])t.push(...a[0],...a[i],...a[i+1])}}
+  return new Float32Array(t)}
+/* the model is shown in the middle of the plate, standing on it, the way the slicer will place it */
+function setMesh(t){if(!V.gl)glInit();V.n=0;if(!V.ok||!t||!t.length)return null;
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<t.length;i++){const k=i%3,x=t[i];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
+  const off=[BED/2-(lo[0]+hi[0])/2,BED/2-(lo[1]+hi[1])/2,-lo[2]],o=new Float32Array(t.length*2);
+  for(let i=0;i<t.length;i+=9){const p=[];for(let k=0;k<9;k++)p.push(t[i+k]+off[k%3]);
+    const a=[p[3]-p[0],p[4]-p[1],p[5]-p[2]],b=[p[6]-p[0],p[7]-p[1],p[8]-p[2]],n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    for(let v=0;v<3;v++)o.set([p[v*3],p[v*3+1],p[v*3+2],n[0],n[1],n[2]],(i/3+v)*6)}
+  V.gl.bindBuffer(V.gl.ARRAY_BUFFER,V.mesh);V.gl.bufferData(V.gl.ARRAY_BUFFER,o,V.gl.STATIC_DRAW);V.n=t.length/3;
+  const sz=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]];V.tz=sz[2]/2;V.dist=Math.max(640,Math.max(...sz)*3.2);return sz}
+{const c=$('view');let d=null;
+  const P=new Map();let two=null;const span=()=>{const [a,b]=[...P.values()];return [Math.hypot(a[0]-b[0],a[1]-b[1]),(a[1]+b[1])/2]};
+  const zoom=f=>{V.dist=Math.max(120,Math.min(2500,V.dist*f));drawView()};
+  c.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]);d=[e.clientX,e.clientY];two=P.size==2?span():null;try{c.setPointerCapture(e.pointerId)}catch(x){}});
+  c.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,[e.clientX,e.clientY]);
+    if(P.size==2&&two){const n=span();V.dist=Math.max(120,Math.min(2500,V.dist*two[0]/Math.max(n[0],1)));V.pitch=Math.max(.05,Math.min(1.5,V.pitch+(n[1]-two[1])*.008));two=n;return drawView()}
+    if(!d||P.size!=1)return;V.yaw-=(e.clientX-d[0])*.008;if(e.pointerType!='touch')V.pitch=Math.max(.05,Math.min(1.5,V.pitch+(e.clientY-d[1])*.008));d=[e.clientX,e.clientY];drawView()});
+  const up=e=>{P.delete(e.pointerId);d=null;two=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  $('vc').onclick=e=>{const r=$('vc').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    for(const f of cubeHit)if(inPoly(x,y,f.q)){[V.yaw,V.pitch]=f.to;drawView();return}};
+  $('vfit').onclick=()=>{V.yaw=-.65;V.pitch=.6;V.dist=640;drawView()};
+  $('vzi').onclick=()=>zoom(.8);$('vzo').onclick=()=>zoom(1.25);
+  c.addEventListener('wheel',e=>{e.preventDefault();V.dist=Math.max(120,Math.min(2500,V.dist*(e.deltaY>0?1.12:.89)));drawView()},{passive:false});
+  addEventListener('resize',()=>{if(cur=='prepare')drawView()})}
+$('padd').onclick=()=>$('pfile').click();
+$('pfile').onchange=()=>{const f=$('pfile').files[0];$('pfile').value='';prepLoad(f)};
+async function prepLoad(f){if(!f)return;
+  const low=f.name.toLowerCase(),sliced=low.endsWith('.gcode.3mf');
+  if(f.size>100*1024*1024)return toast('This file is over 100 MB');
+  pf=f;$('pname').textContent=f.name;$('pslice').disabled=false;$('pslice').textContent=$('pslice2').textContent=sliced?'Open sliced file':'Slice plate';$('pact').hidden=false;
+  let msg=sliced?'Already sliced: it goes to Preview as it is':'No 3D view for this file type here. It will still be sliced.';
+  setMesh(null);
+  const kind=low.endsWith('.stl')?'stl':low.endsWith('.3mf')&&!sliced?'3mf':low.endsWith('.obj')?'obj':'';
+  if(kind&&f.size<=60*1024*1024){try{if(kind!='stl'){$('vmsg').textContent='Reading the model';await new Promise(r=>setTimeout(r,30))}
+    const b=await f.arrayBuffer(),sz=pf==f?setMesh(kind=='stl'?parseSTL(b):kind=='3mf'?await parse3MF(b):parseOBJ(b)):null;
+    if(sz){msg=sz.map(x=>x.toFixed(1)).join(' × ')+' mm';if(sz[0]>BED||sz[1]>BED||sz[2]>256)msg+='. Larger than the 256 mm plate: slicing will fail'}}catch(x){}}
+  $('vmsg').textContent=msg;drawView()};
+$('pslice').onclick=async()=>{if(!pf)return;const b=$('pslice'),was=b.textContent;b.disabled=true;b.textContent='Uploading';
+  try{const r=await fetch('/api/jobs?name='+encodeURIComponent(pf.name)+'&material='+encodeURIComponent($('pmat').value)+'&layer='+$('plh').value+(Object.keys(mods).length?'&set='+encodeURIComponent(JSON.stringify(mods)):''),{method:'POST',headers:{'X-Handy':'1'},body:pf});
+    const j=await r.json();if(!r.ok)toast(j.msg||'Not accepted');else{openJob(j.id);loadJobs()}}
+  catch(x){toast('Not sent: the PC is not answering')}
+  b.disabled=false;b.textContent=was};
+$('pslice2').onclick=()=>$('pslice').click();
+const JST={uploading:'Uploading',slicing:'Slicing',ready:'Ready to print',failed:'Failed',starting:'Sending to the printer',sent:'Sent to the printer',sent_unconfirmed:'Sent, no answer from the printer'};
+async function loadJobs(){let l;try{l=await getj('/api/jobs')}catch(x){return}
+  $('jobs').replaceChildren(...(l.length?l.map(j=>el('div',{className:'jb'},
+    el('button',{onclick:()=>openJob(j.id)},j.name,el('small',{textContent:JST[j.state]||j.state})),
+    el('button',{textContent:'✕',title:'Delete this file',ariaLabel:'Delete '+j.name,onclick:async()=>{if(!confirm('Delete '+j.name+' from this list? A print already sent is not touched.'))return;
+      try{const [c,a]=await post('/api/jobs/'+j.id+'/delete');toast(a.msg)}catch(x){}if(jobId==j.id){jobId=null;drawJob(null)}loadJobs()}}))):[el('span',{className:'dim',textContent:'Nothing yet'})]))}
+function openJob(id){jobId=id;try{localStorage.job=id}catch(e){}tab('preview');pollJob()}
+async function pollJob(){clearTimeout(jt);if(!jobId)return drawJob(null);let j;
+  try{j=await getj('/api/jobs/'+jobId)}catch(x){if(x==404){jobId=null;return drawJob(null)}jt=setTimeout(pollJob,4000);return}
+  drawJob(j);if(['uploading','slicing','starting'].includes(j.state)&&cur=='preview')jt=setTimeout(pollJob,2500);
+  else if(j.wake&&j.wake.state=='waiting'&&cur=='preview')jt=setTimeout(pollJob,30000)}
+/* Preview, layer by layer: the toolpaths of one layer seen from above, coloured by line type, with a layer slider */
+const FCOL={'Outer wall':'#ff7d38','Inner wall':'#ffe64d','Overhang wall':'#3d6dff','Sparse infill':'#b03029','Internal solid infill':'#9654cc','Top surface':'#f04040','Bottom surface':'#6699cc',
+  'Bridge':'#4d80ba','Gap infill':'#f2f2f2','Skirt':'#00876e','Brim':'#00876e','Support':'#00e000','Support interface':'#008a00','Support transition':'#00a060','Prime tower':'#b3e3ab','Ironing':'#ff8ca6','Custom':'#8fd9d9'};
+const fcol=n=>FCOL[n]||'#9aa3a6';let LY=null,lmode=false,lgot={},lt=null;
+function layersOff(){lmode=false;LY=null;lgot={};$('lay').hidden=true;$('lbar').hidden=true;$('vleg').hidden=true;$('vmode').textContent='Layers'}
+async function layerGet(n){if(!(n in lgot))lgot[n]=getj('/api/jobs/'+LY.id+'/layer/'+n).catch(()=>null);return lgot[n]}
+async function drawLayer(){if(!lmode||!LY)return;const id=LY.id,n=+$('lnum').value,[cur,under]=await Promise.all([layerGet(n),n?layerGet(n-1):null]);
+  if(!lmode||!LY||LY.id!=id||n!=+$('lnum').value||!cur)return;
+  const c=$('lay'),w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;c.width=w*d|0;c.height=h*d|0;
+  const g=c.getContext('2d'),[x0,y0,x1,y1]=LY.box,k=Math.min(w/(x1-x0+8),h/(y1-y0+8))*d,ox=(c.width-(x1-x0)*k)/2,oy=(c.height-(y1-y0)*k)/2;
+  g.clearRect(0,0,c.width,c.height);g.lineCap=g.lineJoin='round';
+  const paint=(L,col,lw)=>{const by={};for(const [f,p] of L.paths)(by[f]=by[f]||[]).push(p);
+    for(const f in by){g.strokeStyle=col||fcol(LY.features[f]);g.lineWidth=lw;g.beginPath();
+      for(const p of by[f]){g.moveTo(ox+(p[0]-x0)*k,c.height-oy-(p[1]-y0)*k);for(let i=2;i<p.length;i+=2)g.lineTo(ox+(p[i]-x0)*k,c.height-oy-(p[i+1]-y0)*k)}g.stroke()}};
+  if(under)paint(under,'#4a4f52',Math.max(1,.4*k));paint(cur,null,Math.max(1,.4*k));
+  $('llab').textContent='Layer '+(n+1)+' / '+LY.z.length+(cur.z!=null?' · '+cur.z.toFixed(2)+' mm':'');
+  const used=[...new Set(cur.paths.map(p=>p[0]))].sort((a,b)=>a-b);
+  $('vlegs').replaceChildren(...used.map(f=>el('div',{className:'fil'},el('span',{className:'sq',style:'background:'+fcol(LY.features[f])}),el('span',{textContent:LY.features[f]}))))}
+$('vmode').onclick=async()=>{if(lmode)return layersOff();const j=jobNow;if(!j)return;$('vmode').disabled=true;$('vmode').textContent='Reading';
+  try{const s=await getj('/api/jobs/'+j.id+'/layers');if(!s.box||!s.z.length)throw 0;LY=Object.assign(s,{id:j.id});lgot={};lmode=true;
+    $('lnum').max=s.z.length-1;$('lnum').value=s.z.length-1;$('lay').hidden=false;$('lbar').hidden=false;$('vleg').hidden=false;$('vmode').textContent='Plate';drawLayer()}
+  catch(x){layersOff();toast('No layer preview for this file')}
+  $('vmode').disabled=false};
+$('lnum').oninput=()=>{clearTimeout(lt);lt=setTimeout(drawLayer,30)};
+const lstep=n=>{const r=$('lnum');r.value=Math.max(0,Math.min(+r.max,+r.value+n));drawLayer()};$('ldn').onclick=()=>lstep(-1);$('lup').onclick=()=>lstep(1);addEventListener('resize',()=>{if(cur=='preview')drawLayer()});
+function drawJob(j){const had=jobNow&&j&&jobNow.id==j.id&&jobNow.state==j.state;jobNow=j;if(!j||(LY&&LY.id!=j.id))layersOff();
+  $('vname').textContent=j?j.name:'Nothing sliced yet';$('vstate').textContent=j?(JST[j.state]||j.state):'';$('vstate').className='st '+(j&&j.state=='failed'?'failed':j&&j.state=='ready'?'finish':'');
+  const p=j&&j.plan||{},w=j&&j.sliced_with||{},bad=[...(j&&j.error?[j.error]:[]),...(p.problems||[]),...(w.warnings||[])];
+  $('vnote').hidden=!bad.length;$('vnote').textContent=bad.join('. ');
+  const wk=j&&j.wake;$('vwake').hidden=!wk;if(wk){$('vwaket').textContent=wk.text;$('vwakex').hidden=wk.state!='waiting'}
+  $('vprint').disabled=!(j&&j.state=='ready'&&p.filaments);if(!lmode)$('vmode').disabled=!(j&&p.filaments);
+  const row=(k,v)=>v==null||v===''?[]:[el('div',{},el('dt',{textContent:k}),el('dd',{textContent:v}))];
+  $('vinfo').replaceChildren(...(j?[...row('Total time',p.minutes!=null?dur(p.minutes):null),...row('Filament',p.grams!=null?p.grams+' g':null),...row('Layer height',w.layer_height_mm?w.layer_height_mm+' mm':null),
+    ...row('Nozzle',p.nozzle?p.nozzle+' mm':null),...row('Plate type',p.build_plate),...row('Process',w.process_profile),...row('Filament profile',(w.filament_profiles||[]).join(', ')),...row('Added',j.uploaded),
+    ...row('Changed from the preset',Object.entries(w.changed||{}).map(([k,v])=>k.replace(/_/g,' ')+' = '+v).join(', '))]:[]));
+  $('vfil').replaceChildren(...(p.filaments||[]).map(f=>el('div',{className:'fil'},el('span',{className:'sq',style:'background:#'+f.color_in_file}),el('span',{textContent:'Filament '+f.filament+': '+f.type}))));
+  const pic=j&&p.filaments;$('vwait').textContent=!j?'Slice a model in Prepare, or pick a file there.':j.state=='slicing'?'Slicing on the PC. This takes about a minute.':j.state=='failed'?'Slicing did not work.':pic?'':JST[j.state]||'';
+  if(!pic)$('vthumb').hidden=true;else if(!had||$('vthumb').hidden){$('vthumb').onerror=()=>$('vthumb').hidden=true;$('vthumb').src='/api/jobs/'+j.id+'/thumb';$('vthumb').hidden=false}}
+/* the send dialog: slot per filament, a camera look at the bed, the plate confirmed, then Send */
+let sdCam=null;
+$('vprint').onclick=async()=>{const j=jobNow;if(!j||!j.plan)return;const p=j.plan,ams=(last&&last.ams)||p.ams_now||[];
+  $('sdsum').textContent=j.name+' · '+dur(p.minutes)+' · '+p.grams+' g';$('sdmsg').textContent='';
+  $('sdfil').replaceChildren(...p.filaments.map(f=>{const s=el('select',{data:{fil:f.filament},ariaLabel:'Slot for filament '+f.filament},el('option',{value:'',textContent:'Choose a slot'}),
+      ...ams.map(a=>el('option',{value:a.slot,textContent:a.slot+' · '+(a.type||'empty')+(a.color?' · #'+a.color.slice(0,6):'')+(a.type&&a.type!=f.type?' (not '+f.type+')':'')})),el('option',{value:'EXT',textContent:'External spool'}));
+    const sq=el('span',{className:'sq'});s.onchange=()=>{const a=ams.find(x=>x.slot==s.value);sq.style.background=a&&a.color?'#'+a.color.slice(0,6):'none'};
+    return el('div',{className:'fil'},sq,el('span',{textContent:'Filament '+f.filament+': '+f.type+' (the slot\'s colour is what gets printed)'}),s)}));
+  for(const i of ['sdbed','sdplate','sdtl','sdlv'])$(i).checked=false;$('sdbed').disabled=true;
+  $('sdpl').textContent='The '+p.build_plate+' is on the bed';$('sdcamt').textContent='Getting a camera picture';$('sdcam').removeAttribute('src');
+  $('sd').showModal();
+  try{const r=await fetch('/api/frame');if(!r.ok)throw 0;if(sdCam)URL.revokeObjectURL(sdCam);sdCam=URL.createObjectURL(await r.blob());$('sdcam').src=sdCam;
+    $('sdcamt').textContent='Camera, '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});$('sdbed').disabled=false}
+  catch(x){$('sdcamt').textContent='No camera picture. Without a look at the bed the print cannot be sent from here.'}};
+$('sdno').onclick=()=>$('sd').close();
+async function sendJob(dry){const j=jobNow,slots={};for(const s of $('sdfil').querySelectorAll('select')){if(!s.value){$('sdmsg').textContent='Choose a slot for every filament.';return}slots[s.dataset.fil]=s.value}
+  if(!$('sdbed').checked||!$('sdplate').checked){$('sdmsg').textContent='Tick both boxes under the camera picture first: the bed is empty, and the right plate is on it.';return}
+  if(!dry&&!confirm('Start printing '+j.name+' now?'))return;
+  for(const i of ['sdchk','sdgo'])$(i).disabled=true;$('sdmsg').textContent=dry?'Checking':'Uploading to the printer and starting. This can take a minute.';
+  try{const [c,a]=await post('/api/jobs/'+j.id+'/start',{slots,bed_clear:$('sdbed').checked,build_plate:$('sdplate').checked?j.plan.build_plate:'',timelapse:$('sdtl').checked,bed_level:$('sdlv').checked,dry_run:dry});
+    const m=(a.msg||'').split('\n').filter(x=>!x.startsWith('DRY RUN')).join('\n');
+    if(dry)$('sdmsg').textContent=(a.ok?'All checks pass. Nothing was sent.\n':'')+(a.ok?'':m);
+    else if(a.ok){$('sd').close();toast('Sent to the printer');tab('watch');drawn={};tick();loadJobs()}else $('sdmsg').textContent=m}
+  catch(x){$('sdmsg').textContent='The PC is not answering.'}
+  for(const i of ['sdchk','sdgo'])$(i).disabled=false;pollJob()}
+$('sdchk').onclick=()=>sendJob(true);$('sdgo').onclick=()=>sendJob(false);
+$('sdwk').onclick=async()=>{const j=jobNow,slots={},t=$('sdwt').value;for(const s of $('sdfil').querySelectorAll('select')){if(!s.value){$('sdmsg').textContent='Choose a slot for every filament.';return}slots[s.dataset.fil]=s.value}
+  if(!$('sdbed').checked||!$('sdplate').checked){$('sdmsg').textContent='Tick both boxes under the camera picture first: the bed is empty, and the right plate is on it.';return}
+  if(!t){$('sdmsg').textContent='Say when it must be finished.';return}
+  if(!confirm('Wake Up & Ready: have '+j.name+' finished by '+t+'? The print starts by itself, also with nobody here.'))return;
+  for(const i of ['sdchk','sdgo','sdwk'])$(i).disabled=true;$('sdmsg').textContent='Checking';
+  try{const [c,a]=await post('/api/jobs/'+j.id+'/wake',{slots,bed_clear:true,build_plate:j.plan.build_plate,timelapse:$('sdtl').checked,bed_level:$('sdlv').checked,ready_by:t});
+    if(a.ok){$('sd').close();toast(a.msg)}else $('sdmsg').textContent=(a.msg||'Not set').split('\n').filter(x=>!x.startsWith('DRY RUN')).join('\n')}
+  catch(x){$('sdmsg').textContent='The PC is not answering.'}
+  for(const i of ['sdchk','sdgo','sdwk'])$(i).disabled=false;pollJob()};
+$('vwakex').onclick=async()=>{if(!jobNow||!confirm('Cancel Wake Up & Ready for '+jobNow.name+'?'))return;try{const [c,a]=await post('/api/jobs/'+jobNow.id+'/wake',{cancel:true});toast(a.msg)}catch(x){toast('The PC is not answering')}pollJob()};
+try{jobId=localStorage.job||null}catch(e){}
+let t0='watch';try{t0=localStorage.tab||t0}catch(e){}if(!wide.matches)t0='watch';tab(['models','prepare','preview','watch','control','filament','inventory','history','settings'].includes(t0)?t0:'watch');
+/* Talk to my printer: the question goes to Hermes on the PC with the printer's status; an answer takes up to a minute */
+let ct=null,cn=-1;
+function chatCard(c){const pic=c.photo?'/api/chat/pic/'+c.photo:c.job?'/api/jobs/'+c.job+'/thumb':c.cover?c.cover+'?x-oss-process=image/resize,w_600/format,webp':'';
+  return el('div',{className:'cc'},...(pic?[el('img',{src:pic,alt:'Picture of the model',referrerPolicy:'no-referrer',onerror:e=>e.target.remove()})]:[]),
+    el('div',{},el('b',{textContent:c.title||'Model'}),...(c.line?[el('span',{textContent:c.line})]:[]),
+      ...(c.job?[el('button',{className:'main',textContent:'Open in Preview',onclick:()=>{$('chat').close();openJob(c.job)}})]
+           :c.url?[el('a',{href:c.url,target:'_blank',rel:'noopener noreferrer',textContent:'Open on MakerWorld ↗'})]:[])))}
+async function chatLoad(){clearTimeout(ct);let j;try{j=await getj('/api/chat')}catch(x){return}
+  cmat=j.material||'PLA';const key=j.log.length+':'+j.busy+':'+(j.note||'')+':'+(j.live||'').length;if(key!==cn){cn=key;const box=$('clog');
+    box.replaceChildren(...(j.log.length?[]:[el('div',{className:'cm wait',textContent:'Ask anything about the printer: progress, time left, temperatures, what is in the AMS, an error code. Or paste a model link (MakerWorld, or a direct .stl / .3mf file), or attach a model file with +: you get what the AMS holds, whether it fits, time, filament and colour changes. Ask for a camera picture, or attach a photo to have it looked at. Answers come from Hermes on the PC and take up to a minute. To pause, stop or send a print, use the buttons on the page.'})]),
+      ...j.log.flatMap(m=>[...(m.card?[chatCard(m.card)]:[]),el('div',{className:'cm '+(m.who=='you'?'you':m.bad?'bad':''),textContent:m.text})]),
+      ...(j.busy?[el('div',{className:'cm step',textContent:(j.note||'The Machine Spirit is thinking')+' …'}),...(j.live?[el('div',{className:'cm',textContent:j.live})]:[])]:[]));box.scrollTop=box.scrollHeight}
+  for(const b of all('#cform button,#cq button'))b.disabled=j.busy;
+  if(j.busy&&$('chat').open)ct=setTimeout(chatLoad,900)}
+let catt=null,cmat='PLA';
+function chatAtt(a){catt=a;$('catt').hidden=!a;$('cattn').textContent=a?a.name:''}
+async function chatAsk(t){t=t.trim();if(!t&&!catt)return;try{const [c,a]=await post('/api/chat',{text:t,job:catt&&catt.job||'',pic:catt&&catt.pic||''});
+  if(!a.ok)toast(a.msg||'Not sent');else{$('cin').value='';chatAtt(null)}}catch(x){toast('The PC is not answering')}chatLoad()}
+$('cadd').onclick=()=>$('cfile').click();$('cattx').onclick=()=>chatAtt(null);
+$('cfile').onchange=async()=>{const f=$('cfile').files[0];$('cfile').value='';if(!f)return;const img=/\.(jpe?g|png)$/i.test(f.name);
+  if(f.size>(img?8:100)*1024*1024)return toast(img?'This picture is over 8 MB':'This file is over 100 MB');
+  chatAtt({name:'Sending '+f.name});
+  try{const r=await fetch(img?'/api/chat/pic':'/api/jobs?name='+encodeURIComponent(f.name)+'&material='+encodeURIComponent(cmat)+'&quality=standard',{method:'POST',headers:{'X-Handy':'1'},body:f}),j=await r.json();
+    if(!r.ok){chatAtt(null);return toast(j.msg||'Not accepted')}
+    chatAtt(img?{name:f.name,pic:j.pic}:{name:f.name+' (sliced for '+cmat+')',job:j.id})}catch(x){chatAtt(null);toast('The PC is not answering')}};
+$('talk').onclick=()=>{$('chat').showModal();cn=-1;chatLoad();if(wide.matches)$('cin').focus()};$('cclose').onclick=()=>$('chat').close();
+$('cform').onsubmit=e=>{e.preventDefault();chatAsk($('cin').value)};$('cq').onclick=e=>{const b=e.target.closest('button');if(b)chatAsk(b.textContent)};
+/* dark mode: off unless switched on here; remembered in this browser */
+const darkSet=on=>{if(on)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;$('dark').setAttribute('aria-checked',on?'true':'false')};
+darkSet(document.documentElement.dataset.theme=='dark');
+$('dark').onclick=()=>{const on=$('dark').getAttribute('aria-checked')!='true';darkSet(on);try{localStorage.setItem('handy_dark',on?'1':'0')}catch(e){}drawView()};
+/* phone app: the page can be installed to the home screen */
+let dp=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('inst').hidden=false});
+$('inst').onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(x){}dp=null;$('inst').hidden=true};
+addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('Installed. Open Pai Handy from the home screen.')});
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone)$('ios').hidden=false;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+tick();
+</script>
+</body>
+</html>
