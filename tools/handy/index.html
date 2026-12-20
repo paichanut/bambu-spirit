@@ -184,6 +184,7 @@ dialog::backdrop{background:#0009}
 .hc .hf{display:flex;justify-content:space-between;gap:8px}.hc .hf span{flex:none}.hc em{font-style:normal;font-weight:650;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}.hc em.ok{color:var(--go)}.hc em.bad{color:var(--bad)}
 #hd{width:min(760px,calc(100vw - 24px))}.hdh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}.hdh h2{margin:0;overflow-wrap:anywhere}.hdh button{width:auto;padding:6px 14px;flex:none}
 @media(max-width:560px){#hlist{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hc .hf{flex-wrap:wrap;gap:0 8px}}
+#ps label{display:block;font-size:13px;color:var(--dim);margin:8px 0}#ps input{display:block;width:100%;margin-top:4px}#ps .row{margin:10px 0 4px}#pshl small{display:block;color:var(--dim);font-weight:400}
 #hq{margin-bottom:10px}.is.hs summary{grid-template-columns:48px minmax(0,1fr) auto}.is.hs summary b{color:var(--dim)}.hs .bad{color:var(--warn)}
 .hb{padding:4px 0 16px;display:grid;gap:12px}.hb img{display:block;width:100%;max-width:760px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
 .hb h3{margin:0 0 6px;font-size:14px}.hb dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.hb dt{color:var(--dim);font-size:13px}.hb dd{margin:0;font-weight:650}
@@ -422,6 +423,14 @@ dialog::backdrop{background:#0009}
     <section><div class="ph"><span>Printer</span></div><div class="pb" id="s2"></div></section>
     <section id="s4box" hidden><div class="ph"><span>AMS drying</span></div><div class="pb" id="s4"></div></section>
     <section><div class="ph"><span>AMS and camera</span></div><div class="pb" id="s3"></div></section>
+    <section><div class="ph"><span>Printer setup</span><span class="dim" id="pscon"></span></div><div class="pb" id="ps">
+      <p class="dim" style="margin-top:0">The printer must be in LAN Only mode with Developer Mode on. Its address, serial number and access code are on the printer's screen, under Settings. Leave a field empty to keep what is saved.</p>
+      <label>Printer address (IP)<input id="psip" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50"></label>
+      <label>Serial number<input id="pssn" autocomplete="off" autocapitalize="characters"></label>
+      <label>Access code<input id="pscode" type="password" autocomplete="new-password"></label>
+      <div class="row"><button id="pssave" class="main">Save and connect</button></div><p class="dim" id="psmsg"></p>
+      <div class="opt"><span id="pshl">Printer Spirit<small id="pshm"></small></span><button class="sw" id="psh" role="switch" aria-checked="false" aria-labelledby="pshl"></button></div>
+    </div></section>
     <section><div class="ph"><span>Display</span></div><div class="pb"><div class="opt"><span id="darkl">Dark mode</span><button class="sw" id="dark" role="switch" aria-checked="false" aria-labelledby="darkl"></button></div></div></section>
     <section><div class="ph"><span>About</span></div><div class="pb"><dl id="info" style="margin-top:0"></dl>
       <p class="dim" id="ios" hidden>To put this app on your iPhone: tap Share, then Add to Home Screen.</p>
@@ -471,7 +480,7 @@ const active=s=>['RUNNING','PAUSE','PREPARE','SLICING'].includes(s&&s.state);
 const wide=matchMedia('(min-width:1000px)'),DEV=['watch','control','filament'];let cur='watch';
 function tab(n){cur=n;const dev=DEV.includes(n),both=wide.matches&&dev;all('.tab').forEach(t=>t.hidden=both?!DEV.includes(t.id):t.id!=n);$('device').hidden=!dev;
   all('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==n||(both&&b.dataset.tab=='watch')));if(live&&!both&&n!='watch'){stopLive();tick()}try{localStorage.tab=n}catch(e){}
-  if(n=='inventory')invLoad();if(n=='history')hisLoad();
+  if(n=='inventory')invLoad();if(n=='settings')setupLoad();if(n=='history')hisLoad();
   if(n=='models'){recentLoad();if(!mdone)msearch(0)}
   if(n=='prepare'){loadJobs();if(!proc)loadProc();requestAnimationFrame(drawView)}if(n=='preview')pollJob();if(n=='watch'&&!wide.matches&&last)tick()}
 wide.addEventListener('change',()=>tab(cur));
@@ -650,6 +659,15 @@ function hisShow(h){let d=$('hd');if(!d){d=el('dialog',{id:'hd'});document.body.
         [el('p',{className:'dim',textContent:'No model file is kept for this print.'})]))));
   d.showModal()}
 $('hq').oninput=hisDraw;
+/* Settings: printer connection. The access code is only ever sent to the PC, never read back */
+async function setupLoad(){let s;try{s=await getj('/api/setup')}catch(x){return}
+  $('psip').value=s.ip;$('pssn').value='';$('pssn').placeholder=s.serial?'saved, ends in '+s.serial:'on the printer screen';
+  $('pscode').value='';$('pscode').placeholder=s.has_code?'saved, type a new one to change it':'8 characters';
+  $('pscon').textContent=s.connected?'Connected':'Not connected';$('psh').setAttribute('aria-checked',s.spirit&&s.hermes_found);$('psh').disabled=!s.hermes_found;
+  $('pshm').textContent=s.hermes_found?'Chat and the first-layer check, answered by Hermes on the PC':'Hermes is not installed on the PC: no chat and no first-layer check'}
+$('pssave').onclick=async()=>{const b={};for(const [k,id] of [['ip','psip'],['serial','pssn'],['code','pscode']]){const v=$(id).value.trim();if(v)b[k]=v}
+  $('pssave').disabled=true;try{const [c,j]=await post('/api/setup',b);$('psmsg').textContent=j.msg||'';if(c==200)setTimeout(setupLoad,1500)}catch(x){$('psmsg').textContent='The PC is not answering'}$('pssave').disabled=false};
+$('psh').onclick=async()=>{try{const [c,j]=await post('/api/setup',{spirit:$('psh').getAttribute('aria-checked')!='true'});toast(j.msg||'')}catch(x){}setupLoad()};
 function invDraw(){if(!INV)return;const q=$('iq').value.trim().toLowerCase(),pre={PLA:'PLA',PETG:'PET',TPU:'TPU',ASA:'ASA'}[ifil]||'';
   const rows=INV.spools.filter(s=>(!pre||s.code.startsWith(pre))&&(!q||[s.code,s.brand,s.material,s.colour,s.where,s.status].join(' ').toLowerCase().includes(q)));
   $('itot').textContent=rows.length+' of '+INV.spools.length;$('imsg').textContent=rows.length?'':'No spool matches.';

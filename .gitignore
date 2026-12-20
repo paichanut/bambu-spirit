@@ -1,0 +1,7 @@
+captures/*
+!captures/.gitkeep
+__pycache__/
+*.pyc
+.bambu.env
+backups/
+Printed_model/

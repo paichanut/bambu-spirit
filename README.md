@@ -1,8 +1,8 @@
 # Pai Handy
 
-A web app for the Bambu Lab P2S on this PC: a small Python server (`server.py`, standard library only) that talks to the
-printer over the LAN (Developer Mode), and one page (`index.html`) laid out like Bambu Studio. It runs on port 8791 and is
-started with Windows by the task "Pai printer autostart" (`start.ps1`).
+A web app for a Bambu Lab printer in LAN Only / Developer Mode (made on a P2S): a small Python server
+(`tools/handy/server.py`) that talks to the printer over the LAN, and one page (`index.html`) laid out like Bambu Studio,
+with **Printer Spirit**: a chat with the printer that also looks at the first layer of every print.
 
 Sign-in codes, API keys and the printer's access code live in files outside the repository.
 
@@ -14,19 +14,40 @@ browser with made-up data. The pictures below are from that demo.
 | | |
 |---|---|
 | **Models**: recently printed, MakerWorld search, links to the other model sites | **Prepare**: STL / 3MF / OBJ on the plate, all process settings, slicing on the PC |
-| ![Models](docs/models.jpg) | ![Prepare](docs/prepare.jpg) |
+| ![Models](tools/handy/docs/models.jpg) | ![Prepare](tools/handy/docs/prepare.jpg) |
 | **Preview**: the sliced plate, time and filament, then print | **Device**: camera, progress, pause / stop, temperatures, movement |
-| ![Preview](docs/preview.jpg) | ![Device](docs/device.jpg) |
+| ![Preview](tools/handy/docs/preview.jpg) | ![Device](tools/handy/docs/device.jpg) |
 | **Inventory**: next spool code per material, add a spool, all spools | **History**: every logged print, last camera photo, model files |
-| ![Inventory](docs/inventory.jpg) | ![History](docs/history.jpg) |
+| ![Inventory](tools/handy/docs/inventory.jpg) | ![History](tools/handy/docs/history.jpg) |
 | **Settings**: printer options, automatic AMS drying, dark mode | **Printer Spirit**: chat with Hermes about the printer; takes links, files and pictures |
-| ![Settings](docs/settings.jpg) | ![Printer Spirit](docs/machine-spirit.jpg) |
+| ![Settings](tools/handy/docs/settings.jpg) | ![Printer Spirit](tools/handy/docs/machine-spirit.jpg) |
 
-## What is not in this repository
+## Install
 
-This is the web app only. `server.py` imports the printer client (`bambu.py`, `ams_dry.py`, kept in `..\bambu_api`) and reads
-the filament inventory and print log of the project it was cut from, so it does not start on its own. No licence has been
-chosen yet.
+For a Bambu Lab printer in **LAN Only mode with Developer Mode on** (made on a P2S), and a Windows PC on the same network.
+
+1. Python 3.12 or newer, then `pip install -r requirements.txt` (only `paho-mqtt`; the server itself is standard library).
+2. Start it: `python tools\handy\server.py --port 8791`, and open `http://localhost:8791`.
+3. The sign-in code is made on the first start: `python tools\handy\server.py --show-code`.
+4. In the app: **Settings > Printer setup**. Type the printer's address (IP), serial number and access code (all three are on
+   the printer's screen) and press *Save and connect*. They are kept in `~\.bambu.local.env` on the PC, outside this folder,
+   and the access code is never sent back to a browser.
+
+Optional parts; the app runs without them:
+
+- **Camera**: `ffmpeg` on the PATH.
+- **Slicing** (Prepare > Slice plate): Bambu Studio installed, and the `bambu-studio-ai` agent skill in
+  `.agents\skills\bambu-studio-ai` (not part of this repository). Without it, upload files that are already sliced
+  (`.gcode.3mf`).
+- **Printer Spirit** (chat and the first-layer check): the Hermes agent,
+  installed so that `hermes chat` works in a terminal. If it is not on the PATH, put its full path as `"hermes": "C:\\...\\hermes.exe"`
+  in `~\.pai_handy.json`. Switch it off in Settings > Printer setup; with no Hermes the chat says so and nothing else changes.
+- **Telegram messages**: a script `notify-line-telegram.ps1 -Text <message>` in the top folder. Without it nothing is sent.
+
+Data the app keeps in this folder: `filaments\inventory.json` (spools, starts empty), `filaments\print_log.json` (History),
+`captures\` (camera photos), `Printed_model\` (finished projects). To look around without a printer, open `/demo`.
+
+No licence has been chosen yet.
 ## Parts
 
 - **Preview**: picture of the sliced plate, layer-by-layer view, time and filament, then *Print plate* (slots, a look at the
@@ -40,11 +61,12 @@ chosen yet.
 
 ## Files
 
-- `server.py`: everything on the server. `slice_job.py`, `make_process_schema.py`, `process_schema.json`: slicing with
+- `tools/bambu_api/`: the printer client (MQTT, FTPS, camera), AMS drying and the command list.
+- `tools/handy/server.py`: everything on the server. `slice_job.py`, `make_process_schema.py`, `process_schema.json`: slicing with
   Bambu Studio's command line and its process settings.
 - `index.html`: the page. The `*_patch.py` files are the record of how each feature was added to it
   (`python -I <patch>.py index.html`; every replacement must match exactly once). They are already applied.
-- `docs/`: the screenshots above.
+- `tools/handy/docs/`: the screenshots above.
 
 A change to `index.html` is live at once; a change to `server.py` needs the server restarted.
 

@@ -70,6 +70,7 @@ window.fetch=async(u,o={})=>{const url=String(u&&u.url||u);if(!url.startsWith('/
     if(p=='/api/recent')return J(REC());
     if(p=='/api/models')return J(MOD(q.get('q')||''));
     if(p=='/api/chat')return J(CH);
+    if(p=='/api/setup')return J({ip:'192.168.1.50',serial:'1234',has_code:true,spirit:true,hermes_found:true,connected:true});
     return J({msg:'Not in the demo'},404)}
   if(p=='/api/jobs')return J({id:JOB.id});
   if(p=='/api/chat'){if(CH.busy)return J({ok:false,msg:'Still answering'},409);chat(String(b.text||''));return J({ok:true,msg:'Asked'})}

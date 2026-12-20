@@ -21,6 +21,20 @@ import bambu  # noqa: E402
 import ams_dry  # noqa: E402
 import commands  # noqa: E402
 
+if os.environ.get('HANDY_LOCAL_ENV'):         # tests: a copy keeps its printer settings in its own file, never this PC's
+    bambu.LOCAL_ENV = os.environ['HANDY_LOCAL_ENV']
+
+    def _read_env():
+        cfg = {}
+        for envf in (os.path.join(bambu.ROOT, '.bambu.env'), bambu.LOCAL_ENV):
+            if os.path.exists(envf):
+                for line in open(envf, encoding='utf-8'):
+                    m = re.match(r'\s*(BAMBU_\w+)\s*=\s*"?([^"\r\n]*)"?', line)
+                    if m:
+                        cfg[m.group(1)] = m.group(2).strip()
+        return cfg
+    bambu.read_env = _read_env
+
 PORT = 8791
 CONF = os.environ.get('HANDY_CONF') or os.path.join(os.path.expanduser('~'), '.pai_handy.json')   # HANDY_CONF: for tests
 CAP = os.path.join(bambu.ROOT, 'captures')
@@ -571,9 +585,9 @@ class Chat:
             text = 'Can I print this, and how?' if j else 'What do you see in this picture?' if image else ''
         if not text:
             return False, 'Write a question first'
-        exe = shutil.which('hermes')
+        exe = hermes_exe()
         if not exe:
-            return False, 'Hermes is not installed on this PC'
+            return False, 'Printer Spirit is switched off in Settings, or Hermes is not installed on this PC'
         with self.lock:
             if self.busy:
                 return False, 'Hermes is still answering the last question'
@@ -1388,6 +1402,65 @@ class Wake:
         JOBS._save(j)
 
 
+def hermes_exe():
+    """Hermes for Printer Spirit: None when it is switched off in Settings or not installed. The program is `hermes` on the
+    PATH, or the full path under "hermes" in the settings file of this server (set by hand, never from the web)."""
+    if AUTH.d.get('spirit') is False:
+        return None
+    p = str(AUTH.d.get('hermes') or '')
+    return p if p and os.path.isfile(p) else shutil.which('hermes')
+
+
+def setup_view():
+    """What Settings shows about the printer connection. The access code never leaves this PC."""
+    c = bambu.read_env()
+    serial, l = c.get('BAMBU_SERIAL') or '', PRINTER.link
+    p = str(AUTH.d.get('hermes') or '')
+    return {'ip': c.get('BAMBU_IP') or '', 'serial': serial[-4:], 'has_code': bool(c.get('BAMBU_ACCESS_CODE')),
+            'spirit': AUTH.d.get('spirit') is not False, 'hermes_found': bool((p and os.path.isfile(p)) or shutil.which('hermes')),
+            'connected': bool(l and time.time() - l.last < 180)}
+
+
+def setup_save(d, who):
+    """Printer address, serial number, access code (only the ones given) and the Printer Spirit switch. -> (ok, message)"""
+    now = bambu.read_env()
+    ip, serial, code = (str(d.get(k) or '').strip() for k in ('ip', 'serial', 'code'))
+    if ip == (now.get('BAMBU_IP') or ''):
+        ip = ''
+    if ip and not (re.fullmatch(r'\d{1,3}(\.\d{1,3}){3}', ip) and all(int(x) < 256 for x in ip.split('.'))):
+        return False, 'The address must look like 192.168.1.50'
+    if serial and not re.fullmatch(r'[0-9A-Za-z]{10,20}', serial):
+        return False, 'The serial number is 10 to 20 letters and digits'
+    if code and not re.fullmatch(r'[0-9A-Za-z]{6,12}', code):
+        return False, 'The access code is the 8 characters shown on the printer'
+    done = []
+    if ip or serial or code:
+        if PRINTER.view().get('state') in ('RUNNING', 'PAUSE', 'PREPARE'):
+            return False, 'A print is running: change the printer connection when it is done'
+        for k, v in (('BAMBU_IP', ip), ('BAMBU_SERIAL', serial.upper()), ('BAMBU_ACCESS_CODE', code)):
+            if v:
+                bambu.save_local(k, v)
+        if ip:
+            bambu.save_local('BAMBU_MAC', '')     # another address: the network card is learned again after the next login
+        bambu.save_local('BAMBU_MODE', 'lan')
+        l, PRINTER.link = PRINTER.link, None      # connect again with the new values
+        try:
+            if l:
+                l.close()
+        except Exception:
+            pass
+        done.append('printer connection (%s)' % ', '.join(n for n, v in (('address', ip), ('serial', serial), ('access code', code)) if v))
+    if isinstance(d.get('spirit'), bool):
+        with AUTH.lock:
+            AUTH.d['spirit'] = d['spirit']
+            AUTH._save()
+        done.append('Printer Spirit ' + ('on' if d['spirit'] else 'off'))
+    if not done:
+        return False, 'Nothing to change'
+    print(time.strftime('%Y-%m-%d %H:%M:%S'), 'setup:', '; '.join(done), 'by', who, flush=True)
+    return True, 'Saved: %s.%s' % ('; '.join(done), ' The printer connects within a minute.' if ip or serial or code else '')
+
+
 class FirstLayer:
     """Printer Spirit watches the first layer of every print. Once the printer reports layer 2 to 6 of a print, this takes
     one camera picture, asks Hermes whether the first layer is stuck to the plate, and puts picture and answer in the chat.
@@ -1436,7 +1509,7 @@ class FirstLayer:
         if not frame:
             return self._post('First layer of %s: the camera gave no picture, so it was not checked.' % name, None, True)
         card = {'photo': CHAT.keep_pic(frame, 'image/jpeg'), 'title': 'First layer, %s, %s' % (name, time.strftime('%H:%M'))}
-        exe = shutil.which('hermes')
+        exe = hermes_exe()
         for _ in range(30):                   # one Hermes run at a time: wait for a question that is being answered
             with CHAT.lock:
                 if not CHAT.busy:
@@ -2002,6 +2075,8 @@ class Web(BaseHTTPRequestHandler):
             ph = PHOTO.now
             if ph:
                 return self.out(200, ph[1], ph[2])
+        if path == '/api/setup':
+            return self.out(200, setup_view())
         if path == '/api/chat':
             return self.out(200, CHAT.view())
         pic = re.fullmatch(r'/api/chat/pic/([0-9a-f]{16})', path)
@@ -2151,6 +2226,9 @@ class Web(BaseHTTPRequestHandler):
             print(time.strftime('%Y-%m-%d %H:%M:%S'), 'do', act[:20], arg[:20], 'OK' if ok else 'NO',
                   'by', AUTH.name(self.token()), flush=True)
             return self.out(200 if ok else 409, {'msg': msg})
+        if self.path == '/api/setup':         # Settings: printer connection, Printer Spirit on/off
+            ok, msg = setup_save(d, AUTH.name(self.token()) or '')
+            return self.out(200 if ok else 409, {'ok': ok, 'msg': msg})
         if self.path == '/api/inventory':     # Inventory tab: a new spool
             ok, msg, code = add_spool(d, AUTH.name(self.token()) or '')
             return self.out(200 if ok else 409, {'ok': ok, 'msg': msg, 'code': code})
