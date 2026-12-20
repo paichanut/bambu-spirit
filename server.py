@@ -1671,7 +1671,8 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/manifest.json': ('m
           '/icon.png': ('icon.png', 'image/png'), '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
           '/icon-192.png': ('icon-192.png', 'image/png'), '/icon-512.png': ('icon-512.png', 'image/png'),
           '/icon-maskable.png': ('icon-maskable.png', 'image/png'), '/apple-touch-icon.png': ('apple-touch-icon.png', 'image/png'),
-          '/demo.js': ('demo.js', 'text/javascript; charset=utf-8'), '/demo-process.json': ('demo-process.json', 'application/json; charset=utf-8')}
+          '/demo.js': ('demo.js', 'text/javascript; charset=utf-8'), '/demo-process.json': ('demo-process.json', 'application/json; charset=utf-8'),
+          '/demo-benchy.stl': ('demo-benchy.stl', 'model/stl')}
 
 
 V1 = {

@@ -34,7 +34,7 @@ function status(){const sec=(Date.now()-T0)/1000,pct=Math.min(99,37+Math.floor(s
     set:{switches:S.sw,detectors:{spaghetti:{on:true,level:'medium'},pileup:{on:true,level:'medium'},clump:{on:true,level:'medium'}},plate_check:true,record:true,timelapse:true,ams_insert:true,ams_powerup:false,ams_remain:true,door:1,heat_guard:true,purify:1},
     objects:[['1','Benchy'],['2','Name tag']],auto_dry:{on:S.auto.on,limit:S.auto.limit,limits:[20,25,30,35,40,45,50],filament:'PLA',temp:45,hours:12},photo_at:Math.floor(T0/1000)}}
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
-const JOB={id:'de0de0de0de0',name:'Demo_Benchy.stl',state:'ready',error:null,plate:1,sliced_here:true,options:{material:'PLA',quality:'standard'},log:'',uploaded:day(0)+' 09:12',
+const JOB={id:'de0de0de0de0',name:'3DBenchy.stl',state:'ready',error:null,plate:1,sliced_here:true,options:{material:'PLA',quality:'standard'},log:'',uploaded:day(0)+' 09:12',
   sliced_with:{layer_height_mm:0.2,process_profile:'0.20mm Standard @BBL P2S',filament_profiles:['Generic PLA @BBL P2S'],changed:{sparse_infill_density:'20%'},warnings:[]},
   plan:{minutes:47,grams:12.4,nozzle:'0.4',build_plate:'Textured PEI Plate',filaments:[{filament:1,type:'PLA',color_in_file:'3FB96B',slots_with_this_material:['A1','A2','A4'],slots_with_this_colour:[]}],
     filaments_in_file:1,ams_now:null,problems:['The printer is busy (RUNNING)'],to_start:''}};
@@ -81,20 +81,9 @@ window.fetch=async(u,o={})=>{const url=String(u&&u.url||u);if(!url.startsWith('/
   if(p=='/api/login'||p=='/api/logout')return J({msg:'ok'});
   if(p.endsWith('/start')&&b.dry_run)return J({ok:true,dry_run:true,msg:'all checks pass (demo)'});
   return J(NO,409)};
-/* a small Benchy-style boat, built here as a binary STL so Prepare has a model on the plate (not the original 3DBenchy file) */
-function boat(){const T=[],tri=(a,b,c,o)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-    const m=[(a[0]+b[0]+c[0])/3-o[0],(a[1]+b[1]+c[1])/3-o[1],(a[2]+b[2]+c[2])/3-o[2]];if(n[0]*m[0]+n[1]*m[1]+n[2]*m[2]<0){const t=b;b=c;c=t;n=n.map(x=>-x)}const l=Math.hypot(n[0],n[1],n[2])||1;T.push([n.map(x=>x/l),a,b,c])},
-  mid=r=>r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length,s[2]+p[2]/r.length],[0,0,0]),
-  loft=(r0,r1)=>{const n=r0.length,c0=mid(r0),c1=mid(r1),o=mid([c0,c1]);for(let i=0;i<n;i++){const j=(i+1)%n;tri(r0[i],r0[j],r1[j],o);tri(r0[i],r1[j],r1[i],o);tri(c0,r0[i],r0[j],o);tri(c1,r1[i],r1[j],o)}},
-  ring=(P,z,s=1,dx=0)=>P.map(([x,y])=>[x*s+dx,y*s,z]),
-  H=[[30,0],[24,6],[16,11],[4,15],[-14,15.5],[-26,13.5],[-30,9],[-30,-9],[-26,-13.5],[-14,-15.5],[4,-15],[16,-11],[24,-6]],
-  R=[[5,9.5],[-15,9.5],[-15,-9.5],[5,-9.5]],O=[...Array(12)].map((_,i)=>[3.6*Math.cos(i*Math.PI/6)-4,3.6*Math.sin(i*Math.PI/6)]);
-  loft(ring(H,0,.62,-2),ring(H,9,.9));loft(ring(H,9,.9),ring(H,15.5,1,1));loft(ring(H,15.5,.82,-1),ring(H,17.5,.82,-1));
-  loft(ring(R,17.5),ring(R,33));loft(ring(R,33,1.2,-1),ring(R,36,1.05,-1));loft(ring(O,36),ring(O,48));
-  loft(ring([[20,5],[11,5],[11,-5],[20,-5]],17.5),ring([[19,4],[12,4],[12,-4],[19,-4]],24));
-  const b=new ArrayBuffer(84+T.length*50),d=new DataView(b);d.setUint32(80,T.length,true);
-  T.forEach((t,i)=>t.forEach((p,k)=>p.forEach((x,a)=>d.setFloat32(84+i*50+k*12+a*4,x,true))));return b}
-addEventListener('DOMContentLoaded',()=>setTimeout(()=>{try{prepLoad(new File([boat()],'Demo_Benchy.stl'))}catch(e){}},300));addEventListener('DOMContentLoaded',()=>{const t=document.createElement('div');t.textContent='Demo: made-up data, no printer is connected';
+/* Prepare starts with the 3DBenchy (by Creative Tools, 3dbenchy.com), the copy that ships with Bambu Studio */
+addEventListener('DOMContentLoaded',()=>setTimeout(async()=>{try{const r=await real('/demo-benchy.stl');if(r.ok)prepLoad(new File([await r.arrayBuffer()],'3DBenchy.stl'))}catch(e){}},300));
+addEventListener('DOMContentLoaded',()=>{const t=document.createElement('div');t.textContent='Demo: made-up data, no printer is connected';
   t.style.cssText='position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:9;background:#f5b82e;color:#2a1d00;font:600 12px/1.6 system-ui,sans-serif;padding:0 12px;border-radius:0 0 8px 8px;pointer-events:none;white-space:nowrap';
   document.body.appendChild(t);document.title='Pai Handy demo'});
 if(navigator.serviceWorker)try{Object.defineProperty(navigator.serviceWorker,'register',{value:()=>Promise.reject(new Error('demo'))})}catch(e){}

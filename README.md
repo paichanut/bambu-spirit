@@ -47,3 +47,7 @@ chosen yet.
 - `docs/`: the screenshots above.
 
 A change to `index.html` is live at once; a change to `server.py` needs the server restarted.
+
+## Credits
+
+`demo-benchy.stl` is the 3DBenchy by Creative Tools (3dbenchy.com), unchanged, as shipped with Bambu Studio. It is only used by the demo page.
