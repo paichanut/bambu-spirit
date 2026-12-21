@@ -1120,6 +1120,64 @@ def gcode_layers(file, plate):
     return {'features': feats, 'layers': layers}
 
 
+def fetch_link(url, cap, seconds=120):
+    """Download a public https link into a temporary file. -> (file at its start, bytes). ValueError(message) when refused.
+    Only https on port 443, only addresses on the public internet (never this PC, the LAN or the printer), and the
+    connection goes to the very address that was checked, also after each of at most 3 redirects."""
+    import http.client, ipaddress, ssl, tempfile
+    end = time.time() + seconds
+    for _ in range(4):
+        u = urllib.parse.urlsplit(url)
+        try:
+            port = u.port or 443
+        except ValueError:
+            port = 0
+        if u.scheme != 'https' or not u.hostname or port != 443 or u.username or u.password:
+            raise ValueError('The link must be a plain https:// address')
+        try:
+            ips = {a[4][0] for a in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)}
+        except OSError:
+            raise ValueError('The host of the link cannot be found')
+        if not ips or not all(ipaddress.ip_address(i.split('%')[0]).is_global for i in ips):
+            raise ValueError('The link must point to the public internet')
+        ip = sorted(ips, key=lambda i: ':' in i)[0]
+
+        class Pinned(http.client.HTTPSConnection):
+            def connect(self):
+                self.sock = self._context.wrap_socket(socket.create_connection((ip, 443), timeout=20), server_hostname=u.hostname)
+        c = Pinned(u.hostname, 443, timeout=20, context=ssl.create_default_context())
+        try:
+            c.request('GET', (u.path or '/') + ('?' + u.query if u.query else ''), headers={'User-Agent': 'PaiHandy/1', 'Accept': '*/*'})
+            r = c.getresponse()
+            if r.status in (301, 302, 303, 307, 308) and r.getheader('Location'):
+                url = urllib.parse.urljoin(url, r.getheader('Location'))
+                continue
+            if r.status != 200:
+                raise ValueError('The link answered %d' % r.status)
+            if int(r.getheader('Content-Length') or 0) > cap:
+                raise ValueError('The file is over %d MB' % (cap >> 20))
+            out, n = tempfile.TemporaryFile(), 0
+            while True:
+                b = r.read(1 << 16)
+                if not b:
+                    break
+                n += len(b)
+                if n > cap or time.time() > end:
+                    out.close()
+                    raise ValueError('The file is over %d MB' % (cap >> 20) if n > cap else 'The download took too long')
+                out.write(b)
+            if not n:
+                out.close()
+                raise ValueError('The link gave an empty file')
+            out.seek(0)
+            return out, n
+        except (OSError, http.client.HTTPException):
+            raise ValueError('The file cannot be downloaded from the link')
+        finally:
+            c.close()
+    raise ValueError('The link redirects too often')
+
+
 class Jobs:
     """Print jobs sent to /api/v1/jobs: a sliced .gcode.3mf is kept as it is, a model (STL, 3MF, OBJ ...) is sliced
     here with Bambu Studio's command line. Starting one runs the same `bambu.py send` the PC uses, with all its checks.
@@ -1973,6 +2031,9 @@ V1 = {
                                    'plate. Options: material=PLA (or PETG, a Bambu Studio filament name ...), quality=draft|standard|fine '
                                    'or layer=0.16, plate=1, set=<URL-encoded JSON of Bambu Studio process settings, needs layer=, '
                                    'like {"sparse_infill_density": "30", "enable_support": "1"}>. -> {"id": "..."}',
+  'POST /api/v1/jobs/link': 'control key only. The same from a link, for callers that can only send JSON: {"url": "https://...", '
+                            '"name": "part.stl", "material": "PLA", "quality": "standard"} (also "layer", "plate", "set" as an object). '
+                            'The link must be public https. -> {"id": "..."}',
   'GET /api/v1/jobs': 'jobs, newest first',
   'GET /api/v1/jobs/<id>': 'state (slicing, ready, failed, sent) and the plan: time, grams, build plate, filaments, matching AMS slots',
   'POST /api/v1/jobs/<id>/start': 'control key only. JSON {"slots": {"1": "A1"}, "bed_clear": true, "build_plate": "<from the plan>"} '
@@ -2082,6 +2143,52 @@ class Web(BaseHTTPRequestHandler):
             body.drain(Jobs.MAX)
             return self.out(400, {'ok': False, 'msg': msg})
         print(time.strftime('%Y-%m-%d %H:%M:%S'), 'job', j['id'], 'upload', j['name'][:40], n, 'bytes by key', k.get('name'), flush=True)
+        self.out(201, {'ok': True, 'id': j['id'], 'state': j['state'], 'next': 'GET /api/v1/jobs/%s until state is ready' % j['id']})
+
+    def v1_link(self):
+        """POST /api/v1/jobs/link, JSON {"url": "https://...", "name": "part.stl", "material": "PLA", ...}: the PC downloads
+        the file itself. For callers that can only send JSON. A custom GPT's {"openaiFileIdRefs": [{"name", "download_link"}]}
+        is read the same way."""
+        self.close_connection = True
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            n = -1
+        body = _Body(self.rfile, max(n, 0))
+        k = self.v1_key(control=True, before_refusal=lambda: body.drain(1 << 16))
+        if not k:
+            return
+        no = lambda code, msg: self.out(code, {'ok': False, 'msg': msg})
+        if not 0 < n <= 20000:
+            body.drain(1 << 16)
+            return no(400, 'Send JSON like {"url": "https://...", "name": "part.stl"}')
+        try:
+            d = json.loads(body.read(n))
+            assert isinstance(d, dict)
+        except Exception:
+            return no(400, 'Send JSON like {"url": "https://...", "name": "part.stl"}')
+        ref = d.get('openaiFileIdRefs')
+        ref = ref[0] if isinstance(ref, list) and ref and isinstance(ref[0], dict) else {}
+        url = str(d.get('url') or ref.get('download_link') or '')
+        name = str(d.get('name') or ref.get('name') or urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1]))
+        if not url or not name:
+            return no(400, '"url" (https link to the file) and "name" (file name, like part.stl) are needed')
+        q = {a: str(d[a]) for a in ('material', 'quality', 'layer', 'plate') if d.get(a) not in (None, '')}
+        if d.get('set'):
+            q['set'] = d['set'] if isinstance(d['set'], str) else json.dumps(d['set'])
+        if not name.lower().endswith(Jobs.MODELS):      # before the download: a wrong name costs nothing
+            return no(400, 'name must end in one of: .gcode.3mf (sliced) or ' + ' '.join(Jobs.MODELS))
+        try:
+            f, size = fetch_link(url, Jobs.MAX)
+        except ValueError as e:
+            return no(400, str(e))
+        try:
+            j, msg = JOBS.new(name, q, f, size, k.get('name'))
+        finally:
+            f.close()
+        if not j:
+            return no(400, msg)
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'job', j['id'], 'from a link', j['name'][:40], size, 'bytes by key', k.get('name'), flush=True)
         self.out(201, {'ok': True, 'id': j['id'], 'state': j['state'], 'next': 'GET /api/v1/jobs/%s until state is ready' % j['id']})
 
     def v1(self, method, path, d):
@@ -2308,6 +2415,8 @@ class Web(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path.split('?')[0].rstrip('/') == '/api/v1/jobs':
             return self.v1_upload()
+        if self.path.split('?')[0].rstrip('/') == '/api/v1/jobs/link':
+            return self.v1_link()
         if self.path.split('?')[0] == '/api/jobs':
             return self.v1_upload(page=True)
         if self.path.split('?')[0] == '/api/chat/pic':       # a picture for the chat: JPEG or PNG, 8 MB at most, kept in memory
