@@ -38,6 +38,7 @@ if os.environ.get('HANDY_LOCAL_ENV'):         # tests: a copy keeps its printer 
 PORT = 8791
 CONF = os.environ.get('HANDY_CONF') or os.path.join(os.path.expanduser('~'), '.pai_handy.json')   # HANDY_CONF: for tests
 CAP = os.path.join(bambu.ROOT, 'captures')
+NOLAYER = os.path.join(CAP, 'no_layer_updates.flag')    # present = no Telegram report at every layer
 KEYS = os.path.splitext(CONF)[0] + '_keys.json'        # API keys for /api/v1, hashes only
 JOBS_DIR = os.path.join(os.path.dirname(CONF), '.pai_handy_run', 'jobs')      # uploads for /api/v1/jobs, on this PC
 SLICER = os.path.join(bambu.ROOT, '.agents', 'skills', 'bambu-studio-ai', 'scripts', 'slice.py')
@@ -1665,7 +1666,8 @@ class Printer:
         out = {k: s.get(k) for k in keep}
         out.update(online=age < 150, age=int(age), light=(s.get('lights') or {}).get('chamber_light') == 'on',
                    humidity=int(float(u.get('humidity_raw') or 0)) or None, dry_left=int(u.get('dry_time') or 0),
-                   control=not self._signed(p), live=commands.extras(p), set=commands.settings(p), objects=self._objects(s.get('job')), auto_dry=self.auto_dry())
+                   control=not self._signed(p), live=commands.extras(p), set=commands.settings(p), objects=self._objects(s.get('job')), auto_dry=self.auto_dry(),
+                   layer_report=not os.path.exists(NOLAYER))
         return out
 
     def nozzle(self):
@@ -1678,6 +1680,22 @@ class Printer:
             return None
 
     dry_set = (0, None)
+
+    @staticmethod
+    def set_layer_report(arg):
+        """Telegram report at every layer (printer_watch_api.py reads the flag). Only a file on this PC."""
+        try:
+            if arg == 'on':
+                if os.path.exists(NOLAYER):
+                    os.remove(NOLAYER)
+            elif arg == 'off':
+                with open(NOLAYER, 'w', encoding='utf-8') as f:
+                    f.write('switched off ' + time.strftime('%Y-%m-%d %H:%M:%S'))
+            else:
+                return False, 'Not a valid setting'
+        except OSError as e:
+            return False, 'Not saved: %s' % type(e).__name__
+        return True, 'Saved'
 
     def auto_dry(self):
         """Settings of the automatic AMS drying (files on the share, so read at most every 10 s)."""
@@ -1727,6 +1745,8 @@ class Printer:
         v = self.view()
         if act in ('autodry', 'drylimit', 'drytarget'):
             return self.set_dry(act, arg)
+        if act == 'layerreport':
+            return self.set_layer_report(arg)
         if not v.get('online'):
             return False, 'Cannot reach the printer'
         if not v['control']:
@@ -1866,6 +1886,7 @@ V1_ACTIONS = {
   'amsread': 'insert|powerup|remain:on|off', 'clearerror': '', 'skip': 'object ids, comma separated (during a print)',
   'dry': 'on | off (AMS drying; on only while not printing)',
   'autodry': 'on | off (automatic drying when the humidity is over the limit)',
+  'layerreport': 'on | off (Telegram report with photo at every layer; off = every 15 minutes)',
   'drylimit': '20 to 50 (% humidity; over it, drying starts by itself)',
   'drytarget': '10 to 45, under drylimit (% humidity; a drying that started by itself stops there)'},
  'only while no print runs': {
