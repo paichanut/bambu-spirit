@@ -1481,7 +1481,7 @@ class FirstLayer:
             time.sleep(20)
             try:
                 self._tick()
-            except Exception as e:
+            except BaseException as e:            # SystemExit too (bambu.die): the watch must outlive it
                 print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer: error', type(e).__name__, flush=True)
 
     def _tick(self):
@@ -1496,6 +1496,7 @@ class FirstLayer:
             return
         if state == 'RUNNING' and m and 2 <= int(m[1]) <= 6 and int(m[2]) >= 2 and self.done != job:
             self.done = job
+            print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer: looking at', _plain(job)[:80], m[0], flush=True)
             self.check(job, m[0])
 
     def check(self, job, layer):
@@ -1533,6 +1534,7 @@ class FirstLayer:
         self._post(out, card, word == 'PROBLEM')
 
     def _post(self, text, card, bad, free=True):
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), 'first layer: posted', 'with picture' if card else 'no picture', '-', text[:60], flush=True)
         with CHAT.lock:
             m = {'who': 'hermes', 'text': text, 'at': int(time.time()), 'bad': bool(bad)}
             if card:
