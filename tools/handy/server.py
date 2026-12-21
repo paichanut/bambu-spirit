@@ -1682,7 +1682,7 @@ class Printer:
     def auto_dry(self):
         """Settings of the automatic AMS drying (files on the share, so read at most every 10 s)."""
         if time.time() - self.dry_set[0] > 10:
-            self.dry_set = (time.time(), dict(ams_dry.settings(), limits=ams_dry.LIMITS, filament=ams_dry.FILAMENT,
+            self.dry_set = (time.time(), dict(ams_dry.settings(), limits=ams_dry.LIMITS, targets=ams_dry.TARGETS, filament=ams_dry.FILAMENT,
                                               temp=ams_dry.TEMP, hours=ams_dry.HOURS))
         return self.dry_set[1]
 
@@ -1691,8 +1691,11 @@ class Printer:
         try:
             if act == 'autodry' and arg in ('on', 'off'):
                 ams_dry.set_on(arg == 'on')
-            elif act == 'drylimit' and arg.isdigit() and int(arg) in ams_dry.LIMITS:
-                ams_dry.set_limit(int(arg))
+            elif act in ('drylimit', 'drytarget') and arg.isdigit():
+                try:
+                    ams_dry.set_limit(**{'limit' if act == 'drylimit' else 'target': int(arg)})
+                except ValueError:
+                    return False, 'The stop value must be under the start value'
             else:
                 return False, 'Not a valid setting'
         except OSError as e:
@@ -1722,7 +1725,7 @@ class Printer:
 
     def do(self, act, arg):
         v = self.view()
-        if act in ('autodry', 'drylimit'):
+        if act in ('autodry', 'drylimit', 'drytarget'):
             return self.set_dry(act, arg)
         if not v.get('online'):
             return False, 'Cannot reach the printer'
@@ -1863,7 +1866,8 @@ V1_ACTIONS = {
   'amsread': 'insert|powerup|remain:on|off', 'clearerror': '', 'skip': 'object ids, comma separated (during a print)',
   'dry': 'on | off (AMS drying; on only while not printing)',
   'autodry': 'on | off (automatic drying when the humidity is over the limit)',
-  'drylimit': '20 | 25 | 30 | 35 | 40 | 45 | 50 (% humidity; over it, drying starts by itself)'},
+  'drylimit': '20 to 50 (% humidity; over it, drying starts by itself)',
+  'drytarget': '10 to 45, under drylimit (% humidity; a drying that started by itself stops there)'},
  'only while no print runs': {
   'nozzle': 'target in C, 0 = off', 'bed': 'target in C, 0 = off', 'home': '', 'move': 'X|Y|Z:1|10|-1|-10 (mm)',
   'extrude': '10 | -10 (mm; nozzle at 170 C or more)', 'calibrate': 'level | vibration | both',

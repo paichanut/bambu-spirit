@@ -5,8 +5,10 @@ r"""AMS drying through the printer's local (LAN) API. No Bambu Studio clicking.
   python ams_dry.py stop                 # start/stop --dry-run: show the payload, send nothing
   python ams_dry.py auto [--dry-run]     # Hermes job ams-auto-dry, every 5 min (owner's rule 12a)
 
-auto: humidity over 30 % (set on the Settings tab of Pai Handy) and not drying -> start PLA drying, 45 C for 12 h, without asking. That is the only rule
-(owner, 2026-12-20; it replaced "idle for 15 min" and the 35 / 25 % limits). Same for every filament in the AMS.
+auto: humidity over the limit (38 %) and not drying -> start PLA drying, 45 C for 12 h, without asking. A drying that this job
+started is stopped as soon as the humidity is down to the target (30 %). Both numbers are set on the Settings tab of Pai Handy
+(owner, 2026-12-21; before: start over 30 %, always the full 12 h). Same for every filament in the AMS.
+  - a drying started by hand or in Bambu Studio is never stopped by this job.
   - also while printing, if the printer allows it (it refuses e.g. with filament at the AMS outlet). During a print
     a refusal is silent and it is tried again every 5 min.
   - a drying that somebody stopped is not restarted before the time it would have ended, or until the humidity has
@@ -31,9 +33,10 @@ LOG = os.path.join(CAP, 'watch.log')
 FLAG = os.path.join(CAP, 'no_auto_dry.flag')
 STATE = os.path.join(os.path.expanduser('~'), '.p2s_auto_dry.json')
 IDLE_STATES = ('IDLE', 'FINISH', 'FAILED')
-SETTINGS = os.path.join(CAP, 'auto_dry.json')   # {"limit": 30}; set on the Settings tab of Pai Handy
-LIMIT = 30                         # %, the same for every filament; used when nothing is set
-LIMITS = (20, 25, 30, 35, 40, 45, 50)
+SETTINGS = os.path.join(CAP, 'auto_dry.json')   # {"limit": 38, "target": 30}; set on the Settings tab of Pai Handy
+LIMIT, TARGET = 38, 30             # %, the same for every filament; used when nothing is set
+LIMITS = tuple(range(20, 51))      # start drying over this
+TARGETS = tuple(range(10, 46))     # stop drying at this; always under the limit
 FILAMENT, TEMP, HOURS = 'PLA', 45, 12
 MAX_TRIES = 3
 NEED_SIGNATURE = 0x20000000        # bit in print.fun: control commands must be signed (Developer Mode off)
@@ -51,13 +54,17 @@ def log(s, dry=False):
 
 
 def settings():
-    """{'on': automatic drying on?, 'limit': %}. One place for this job, Pai Handy and the humidity messages."""
+    """{'on': automatic drying on?, 'limit': start over this %, 'target': stop at this %}.
+    One place for this job, Pai Handy and the humidity messages."""
     try:
         with open(SETTINGS, encoding='utf-8') as f:
-            limit = json.load(f)['limit']
-    except (OSError, ValueError, KeyError, TypeError):
-        limit = LIMIT
-    return {'on': not os.path.exists(FLAG), 'limit': limit if limit in LIMITS else LIMIT}
+            d = json.load(f)
+        limit, target = d.get('limit'), d.get('target')
+    except (OSError, ValueError, AttributeError):
+        limit = target = None
+    limit = limit if limit in LIMITS else LIMIT
+    target = target if target in TARGETS else TARGET
+    return {'on': not os.path.exists(FLAG), 'limit': limit, 'target': min(target, limit - 1)}
 
 
 def set_on(on):
@@ -69,11 +76,15 @@ def set_on(on):
             f.write('switched off ' + time.strftime('%Y-%m-%d %H:%M:%S'))
 
 
-def set_limit(limit):
-    if limit not in LIMITS:
+def set_limit(limit=None, target=None):
+    """Change one or both. ValueError when out of range or the target is not under the limit."""
+    now = settings()
+    limit = now['limit'] if limit is None else limit
+    target = now['target'] if target is None else target
+    if limit not in LIMITS or target not in TARGETS or target >= limit:
         raise ValueError('limit')
     with open(SETTINGS + '.tmp', 'w', encoding='utf-8') as f:
-        json.dump({'limit': limit}, f)
+        json.dump({'limit': limit, 'target': target}, f)
     os.replace(SETTINGS + '.tmp', SETTINGS)
 
 
@@ -89,7 +100,7 @@ def read(pr):
     return {'state': (p.get('gcode_state') or '').upper(), 'ams': bool(units), 'ams_id': int(u.get('id') or 0),
             'left': int(u.get('dry_time') or 0), 'hum': int(float(u.get('humidity_raw') or -1)), 'temp': u.get('temp'),
             'why_not': [REASONS.get(r, 'reason %s' % r) for r in u.get('dry_sf_reason') or []],
-            'limit': settings()['limit'], 'signed': signed}
+            'limit': settings()['limit'], 'target': settings()['target'], 'signed': signed}
 
 
 def payload(s, start, temp=TEMP, hours=HOURS, filament='PLA'):
@@ -132,8 +143,19 @@ def auto(pr, dry_run):
         return
     st, now = load(), time.time()
     if s['left']:                          # drying (started by anyone): remember when it should end
+        mine = bool(st.get('auto'))        # only a drying this job started is stopped at the target
+        if mine and 0 <= s['hum'] <= s['target'] and not os.path.exists(FLAG):
+            if dry_run:
+                log('would stop drying (humidity %d%%, target %d%%)' % (s['hum'], s['target']), True)
+                return
+            ok, text = order(pr, s, False)
+            log('auto stop at %d%% (target %d%%): %s, %s' % (s['hum'], s['target'], 'OK' if ok else 'FAILED', text))
+            if ok:
+                save({})
+                print('✅ AMS humidity %d%% (target %d%%): drying stopped.' % (s['hum'], s['target']))
+                return
         if not dry_run:
-            save({'until': now + s['left'] * 60})
+            save({'until': now + s['left'] * 60, 'auto': mine})
         return
     if s['hum'] < 0 or os.path.exists(FLAG):
         return
@@ -147,7 +169,7 @@ def auto(pr, dry_run):
     if s['why_not'] and not idle:
         return                             # printing and the printer does not allow it now: next try in 5 min
     if dry_run:
-        log('would start %s %d C %d h (humidity %d%%)' % (FILAMENT, TEMP, HOURS, s['hum']), True)
+        log('would start %s %d C %d h (humidity %d%%, over %d%%)' % (FILAMENT, TEMP, HOURS, s['hum'], s['limit']), True)
         return
     if s['why_not']:
         ok, text = False, '; '.join(s['why_not'])
@@ -155,9 +177,9 @@ def auto(pr, dry_run):
         ok, text = order(pr, s, True)
     log('auto start %d C %d h: %s, %s' % (TEMP, HOURS, 'OK' if ok else 'FAILED', text))
     if ok:
-        st = {'until': now + HOURS * 3600}
-        print('♨️ AMS humidity %d%% (over %d%%): drying started, %s %d °C for %d h.' % (
-            s['hum'], s['limit'], FILAMENT, TEMP, HOURS))
+        st = {'until': now + HOURS * 3600, 'auto': True}
+        print('♨️ AMS humidity %d%% (over %d%%): drying started, %s %d °C, until %d%% or %d h.' % (
+            s['hum'], s['limit'], FILAMENT, TEMP, s['target'], HOURS))
     elif idle:
         st['tries'] = st.get('tries', 0) + 1
         if st['tries'] == MAX_TRIES:
@@ -205,8 +227,8 @@ def main():
     try:
         s = read(pr)
         if a.mode == 'status':
-            print('state %s  humidity %d%% (limit %d%%)  AMS %s C  drying: %s  cannot dry now: %s  Developer Mode: %s' % (
-                s['state'], s['hum'], s['limit'], s['temp'], '%d min left' % s['left'] if s['left'] else 'no',
+            print('state %s  humidity %d%% (start over %d%%, stop at %d%%)  AMS %s C  drying: %s  cannot dry now: %s  Developer Mode: %s' % (
+                s['state'], s['hum'], s['limit'], s['target'], s['temp'], '%d min left' % s['left'] if s['left'] else 'no',
                 ', '.join(s['why_not']) or '-', 'looks off' if s['signed'] else 'looks on'))
             return 0
         if a.dry_run:
