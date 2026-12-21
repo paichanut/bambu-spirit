@@ -815,20 +815,55 @@ def add_spool(d, who):
 
 
 LOG_FILE = os.path.join(bambu.ROOT, 'filaments', 'print_log.json')
-_HIST = {'at': 0, 'key': None, 'items': [], 'files': {}}
+THUMBS = os.path.join(os.path.dirname(CONF), '.pai_handy_run', 'thumbs')    # small History pictures, on this PC
+_HIST = {'at': 0, 'sig': None, 'items': [], 'files': {}, 'folders': {}, 'seen': {}, 'watch': (None, []), 'builds': 0, 'reads': 0}
 _HIST_LOCK = threading.Lock()
+_THUMB_LOCK = threading.Lock()
+
+
+def _scan(path):
+    """One listing of a folder with size and time of every entry (one call to the share). -> {name: (is_dir, mtime_ns, size)}"""
+    out = {}
+    with os.scandir(path) as it:
+        for e in it:
+            try:
+                st = e.stat()
+                out[e.name] = (e.is_dir(), st.st_mtime_ns, st.st_size)
+            except OSError:
+                pass
+    return out
 
 
 def history():
     """Every print in filaments\\print_log.json (the list behind the Google Slides print log), newest first, each with its
     summary card (filaments\\cards\\N.png, the slide's look), the final camera photo and the model files kept in its
-    Printed_model folder. Files go out by token only. Kept two minutes: the share is slow."""
+    Printed_model folder. Files go out by token only; a token changes when its file changes, so the browser may keep them.
+    The share is slow, so only what changed is read again: 20 s nothing is looked at; then one listing of Printed_model
+    and of the cards says what changed, and only a job folder with a new time is listed again."""
     with _HIST_LOCK:
+        if _HIST['sig'] and time.time() - _HIST['at'] < 20:
+            return _HIST['items']
         try:
-            key = os.stat(LOG_FILE).st_mtime
+            key = os.stat(LOG_FILE).st_mtime_ns
         except OSError:
             return []
-        if _HIST['key'] == key and time.time() - _HIST['at'] < 120:
+        root, cdir = os.path.join(bambu.ROOT, 'Printed_model'), os.path.join(bambu.ROOT, 'filaments', 'cards')
+        norm = lambda t: re.sub(r'[^a-z0-9]+', '', str(t).lower())
+        try:
+            top = {n: v[1] for n, v in _scan(root).items() if v[0] and re.match(r'\d{3}_\d{4}-\d{2}-\d{2}_', n)}
+        except OSError:
+            top = {}
+        try:
+            cards = {n: v for n, v in _scan(cdir).items() if n.lower().endswith('.png') and not v[0]}
+        except OSError:
+            cards = {}
+        try:
+            wkey = os.stat(CAP).st_mtime_ns
+        except OSError:
+            wkey = None
+        sig = (key, tuple(sorted(top.items())), tuple(sorted(cards.items())), wkey)
+        if sig == _HIST['sig']:
+            _HIST['at'] = time.time()
             return _HIST['items']
         try:
             with open(LOG_FILE, encoding='utf-8') as f:
@@ -836,30 +871,40 @@ def history():
             slides = [s for s in log['slides'] if isinstance(s, dict)]
         except (OSError, ValueError, KeyError, TypeError):
             return []
-        files, norm = {}, lambda t: re.sub(r'[^a-z0-9]+', '', str(t).lower())
+        files = {}
 
-        def tok(path):
-            t = hashlib.sha1(path.lower().encode()).hexdigest()[:16]
+        def tok(path, *more):
+            t = hashlib.sha1('|'.join([path.lower()] + [str(x) for x in more]).encode()).hexdigest()[:16]
             files[t] = path
             return t
-        root, folders = os.path.join(bambu.ROOT, 'Printed_model'), []
-        try:
-            names = sorted(n for n in os.listdir(root) if re.match(r'\d{3}_\d{4}-\d{2}-\d{2}_', n))
-        except OSError:
-            names = []
-        for n in names:
+        known, folders = _HIST['folders'], []
+        for n in sorted(top):
+            if n in known and known[n][0] == top[n]:      # nothing added or removed in it since the last look
+                folders.append(known[n][1])
+                continue
             try:
-                inside = sorted(os.listdir(os.path.join(root, n)))
+                inside = {x: v for x, v in _scan(os.path.join(root, n)).items() if not v[0]}
             except OSError:
                 continue
-            models = [x for x in inside if x.lower().endswith(('.3mf', '.stl', '.obj'))]
-            folders.append({'name': n, 'date': n[4:14], 'models': models, 'key': norm(n[15:]),
-                            'photos': [x for x in inside if 'final_photo' in x.lower() and x.lower().endswith(('.jpg', '.jpeg', '.png'))],
-                            'stems': {norm(re.sub(r'(\.gcode)?\.[a-z0-9]+$', '', x, flags=re.I)): x for x in models}})
-        try:
-            watch = [x for x in os.listdir(CAP) if x.startswith('watch_') and x.lower().endswith(('.png', '.jpg'))]
-        except OSError:
-            watch = []
+            _HIST['reads'] += 1
+            models = sorted(x for x in inside if x.lower().endswith(('.3mf', '.stl', '.obj')))
+            fo = {'name': n, 'date': n[4:14], 'models': models, 'key': norm(n[15:]), 'stat': inside,
+                  'photos': sorted(x for x in inside if 'final_photo' in x.lower() and x.lower().endswith(('.jpg', '.jpeg', '.png'))),
+                  'stems': {norm(re.sub(r'(\.gcode)?\.[a-z0-9]+$', '', x, flags=re.I)): x for x in models}}
+            known[n] = (top[n], fo)
+            folders.append(fo)
+        for n in [n for n in known if n not in top]:
+            del known[n]
+        wants = any(str(s.get('photo') or '').startswith('watch:') for s in slides)
+        if wants and _HIST['watch'][0] != wkey:
+            try:
+                _HIST['watch'] = (wkey, {n: v for n, v in _scan(CAP).items() if n.startswith('watch_') and n.lower().endswith(('.png', '.jpg'))})
+            except OSError:
+                _HIST['watch'] = (wkey, {})
+        watch = _HIST['watch'][1] if wants else {}
+        seen = _HIST['seen']                  # photos named by path in the log: looked at once, again only when the log changes
+        if _HIST['sig'] is None or _HIST['sig'][0] != key:
+            seen.clear()
         kw, thb, items = log.get('power_kw_est'), log.get('thb_per_kwh'), []
         for i, s in enumerate(slides):
             title, date, t = str(s.get('title') or '')[:120], str(s.get('date') or '')[:10], norm(s.get('title'))
@@ -872,35 +917,92 @@ def history():
             photo, p = '', str(s.get('photo') or '')
             if p.startswith('file:'):
                 path = os.path.normpath(p[5:] if os.path.isabs(p[5:]) else os.path.join(bambu.ROOT, p[5:]))
-                if path.lower().startswith(os.path.normpath(bambu.ROOT).lower() + os.sep) and path.lower().endswith(('.png', '.jpg', '.jpeg')) \
-                        and os.path.isfile(path):
-                    photo = tok(path)
+                if path.lower().startswith(os.path.normpath(bambu.ROOT).lower() + os.sep) and path.lower().endswith(('.png', '.jpg', '.jpeg')):
+                    if path not in seen:
+                        try:
+                            st = os.stat(path)
+                            seen[path] = (st.st_mtime_ns, st.st_size)
+                        except OSError:
+                            seen[path] = None
+                    if seen[path]:
+                        photo = tok(path, *seen[path])
             elif p.startswith('watch:'):
-                hit = next((x for x in watch if x.startswith('watch_' + p[6:])), None)
-                photo = tok(os.path.join(CAP, hit)) if hit else ''
+                hit = next((x for x in sorted(watch) if x.startswith('watch_' + p[6:])), None)
+                photo = tok(os.path.join(CAP, hit), *watch[hit][1:]) if hit else ''
             if not photo and fo and fo['photos']:
-                photo = tok(os.path.join(root, fo['name'], fo['photos'][0]))
-            card = os.path.join(bambu.ROOT, 'filaments', 'cards', '%d.png' % (i + 1))
+                photo = tok(os.path.join(root, fo['name'], fo['photos'][0]), *fo['stat'][fo['photos'][0]][1:])
+            cname = '%d.png' % (i + 1)
             models = []
             if fo:
                 for x in sorted(fo['models'], key=lambda x: (x != first, x.lower()))[:12]:
-                    path = os.path.join(root, fo['name'], x)
-                    try:
-                        size = os.path.getsize(path)
-                    except OSError:
-                        continue
+                    size = fo['stat'][x][2]
                     if size <= 100 * 1024 * 1024:
-                        models.append({'name': x, 'mb': round(size / 1048576, 1), 'sliced': x.lower().endswith('.gcode.3mf'), 'file': tok(path)})
+                        models.append({'name': x, 'mb': round(size / 1048576, 1), 'sliced': x.lower().endswith('.gcode.3mf'),
+                                       'file': tok(os.path.join(root, fo['name'], x), *fo['stat'][x][1:])})
+            look = ''                         # the 3MF whose own preview picture shows the model before printing
+            if fo:
+                x = next((x for x in sorted(fo['models'], key=lambda x: (x != first, x.lower())) if x.lower().endswith('.3mf')
+                          and fo['stat'][x][2] <= 100 * 1024 * 1024), None)
+                if x:
+                    look = tok(os.path.join(root, fo['name'], x), 'look', *fo['stat'][x][1:])
             num = lambda v: round(float(v), 2) if isinstance(v, (int, float)) else None
             hours = num(s.get('hours'))
             kwh = round(hours * kw, 2) if hours is not None and isinstance(kw, (int, float)) else None
             items.append({'n': i + 1, 'date': date, 'title': title, 'status': str(s.get('status') or '')[:60], 'grams': num(s.get('grams')),
                           'hours': hours, 'spools': str(s.get('spools') or '')[:200], 'kwh': kwh,
                           'power_thb': round(kwh * thb, 2) if kwh is not None and isinstance(thb, (int, float)) else None,
-                          'card': tok(card) if os.path.isfile(card) else '', 'photo': photo, 'folder': fo['name'] if fo else '', 'models': models})
+                          'card': tok(os.path.join(cdir, cname), *cards[cname][1:]) if cname in cards else '', 'photo': photo, 'model': look,
+                          'folder': fo['name'] if fo else '', 'models': models})
         items.reverse()
-        _HIST.update(at=time.time(), key=key, items=items, files=files)
-        return items
+        _HIST['builds'] += 1
+        _HIST.update(at=time.time(), sig=sig, items=items, files=files)
+        want = [(t, files[t]) for h in items for t in (h['photo'] or h['card'], h['model']) if t]
+    threading.Thread(target=lambda: [history_thumb(t, p) for t, p in want], daemon=True).start()   # new pictures only
+    return items
+
+
+LOOKS = ('auxiliaries/.thumbnails/thumbnail_middle.png', 'auxiliaries/.thumbnails/thumbnail_3mf.png', 'metadata/plate_1.png')
+
+
+def history_thumb(token, path):
+    """The small picture of a History card, made once and kept on this PC (the token changes with the file). Of a 3MF it is
+    the preview picture the slicer put inside it. -> bytes, or None when there is no picture"""
+    out = os.path.join(THUMBS, token + '.jpg')
+    try:
+        with open(out, 'rb') as f:
+            return f.read() or None           # an empty file: looked before, the 3MF holds no picture
+    except OSError:
+        pass
+    with _THUMB_LOCK:
+        if os.path.isfile(out):
+            with open(out, 'rb') as f:
+                return f.read() or None
+        try:
+            from PIL import Image
+            src, data = path, b''
+            if path.lower().endswith('.3mf'):
+                src = None
+                with zipfile.ZipFile(path) as z:
+                    inside = {i.filename.lower(): i for i in z.infolist()}
+                    hit = next((inside[n] for n in LOOKS if n in inside and inside[n].file_size <= 20 * 1024 * 1024), None)
+                    if hit:
+                        src = io.BytesIO(z.read(hit))
+            if src:
+                with Image.open(src) as im:
+                    im = im.convert('RGBA')
+                    im.thumbnail((640, 640))
+                    flat = Image.new('RGB', im.size, (232, 235, 238))
+                    flat.paste(im, mask=im.split()[3])
+                    buf = io.BytesIO()
+                    flat.save(buf, 'JPEG', quality=82, optimize=True)
+                    data = buf.getvalue()
+            os.makedirs(THUMBS, exist_ok=True)
+            with open(out + '.tmp', 'wb') as f:
+                f.write(data)
+            os.replace(out + '.tmp', out)
+            return data or None
+        except Exception:
+            return None
 
 
 MW_IMG = 'https://makerworld.bblmw.com/'
@@ -2039,7 +2141,8 @@ class Web(BaseHTTPRequestHandler):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
-        for k, v in (('Content-Type', ctype), ('Content-Length', str(len(body))), ('Cache-Control', 'no-store'),
+        keep = any(k == 'Cache-Control' for k, _ in extra)      # History pictures: their address changes with the file
+        for k, v in (('Content-Type', ctype), ('Content-Length', str(len(body)))) + (() if keep else (('Cache-Control', 'no-store'),)) + (
                      ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'), ('Referrer-Policy', 'no-referrer'),
                      ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                                                  "script-src 'self' 'unsafe-inline'; img-src 'self' blob: https://makerworld.bblmw.com")) + tuple(extra):
@@ -2122,16 +2225,22 @@ class Web(BaseHTTPRequestHandler):
                 return self.out(404, {'msg': 'Not found'})
         if path == '/api/history':            # History tab: every logged print
             return self.out(200, history())
-        hf = re.fullmatch(r'/api/history/file/([0-9a-f]{16})', path)
+        hf = re.fullmatch(r'/api/history/(file|thumb)/([0-9a-f]{16})', path)
         if hf:
             history()
-            file = _HIST['files'].get(hf[1])
+            file = _HIST['files'].get(hf[2])
             try:
+                low = (file or '').lower()
+                if file and hf[1] == 'thumb' and low.endswith(('.png', '.jpg', '.jpeg', '.3mf')):
+                    small = history_thumb(hf[2], file)
+                    if small:
+                        return self.out(200, small, 'image/jpeg', extra=(('Cache-Control', 'private, max-age=31536000, immutable'),))
+                    if low.endswith('.3mf'):  # no preview picture in it
+                        return self.out(404, {'msg': 'Not found'})
                 if file and os.path.getsize(file) <= 100 * 1024 * 1024:
-                    low = file.lower()
                     with open(file, 'rb') as f:
                         return self.out(200, f.read(), 'image/png' if low.endswith('.png') else 'image/jpeg' if low.endswith(('.jpg', '.jpeg'))
-                                        else 'application/octet-stream')
+                                        else 'application/octet-stream', extra=(('Cache-Control', 'private, max-age=31536000, immutable'),))
             except OSError:
                 pass
             return self.out(404, {'msg': 'Not found'})

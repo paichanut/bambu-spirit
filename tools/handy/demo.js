@@ -16,7 +16,7 @@ const tile=(k,col,txt)=>pic(k,()=>svg(400,300,'<rect width="400" height="300" fi
 const COL=['2f7de1','e5484d','f5b82e','3fb96b','8e5bd0','f2f2f2','222326','f08a3c'];
 function img(u){const p=u.split('?')[0];
   if(p=='/api/photo'||p=='/api/frame'||p.startsWith('/api/chat/pic/'))return cam();
-  if(p.startsWith('/api/history/file/')){const n=+p.split('-')[1]||0;return pic('h'+n,()=>svg(640,480,bed(COL[n%8],'Demo photo of print #'+(42-n))))}
+  if(p.startsWith('/api/history/file/')||p.startsWith('/api/history/thumb/')){const n=+p.split('-')[1]||0;return pic('h'+n,()=>svg(640,480,bed(COL[n%8],'Demo photo of print #'+(42-n))))}
   if(p.endsWith('/thumb'))return tile('thumb','3fb96b','Sliced plate (demo)');
   if(p.startsWith('/api/recent/')||p.startsWith('/api/demo/cover/')){const n=+p.split('/').pop()||0;return tile('c'+n,COL[n%8],'Demo model '+(n+1))}
   return tile('x','9aa3ab','Demo picture')}

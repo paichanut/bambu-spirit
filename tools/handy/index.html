@@ -176,6 +176,7 @@ dialog::backdrop{background:#0009}
 #imake{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#icode{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;align-self:center}
 #iadd{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#iadd input[type=color]{padding:2px;min-height:44px}
 @media(max-width:999px){nav button{font-size:10.5px;letter-spacing:-.2px}}
+#hbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}#hbar input{margin:0}#hbar .seg button{padding:6px 12px}.hc img.hmod{object-fit:contain}
 #hlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .hc{display:block;width:100%;padding:0;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--head)}
 .hc:hover,.hc:focus-visible{border-color:var(--go)}.hc img,.hc .none{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--sunk)}
@@ -413,7 +414,8 @@ dialog::backdrop{background:#0009}
 
   <div class="tab" id="history" hidden>
     <section><div class="ph"><span>Print history</span><span class="dim" id="htot"></span></div><div class="pb">
-      <input id="hq" type="search" placeholder="Search name, date, filament" aria-label="Search prints" autocomplete="off">
+      <div id="hbar"><input id="hq" type="search" placeholder="Search name, date, filament" aria-label="Search prints" autocomplete="off">
+        <div class="seg" id="hview" role="group" aria-label="Picture on the cards"><button type="button" data-v="photo">Printed</button><button type="button" data-v="model">Model</button></div></div>
       <div id="hlist"></div><p class="dim" id="hmsg"></p>
     </div></section>
   </div>
@@ -637,31 +639,40 @@ $('iadd').onsubmit=async e=>{e.preventDefault();const code=$('icode').textConten
     if(!a.ok)toast(a.msg||'Not added');else{toast('Added '+a.code+'. Write this code on the spool.');$('iadd').reset();ihexSet=false;await invLoad()}}
   catch(x){toast('The PC is not answering')}b.disabled=false};
 /* History: every print in the print log, with its summary page (the Google Slides look), the last camera photo and the model files */
-let HIS=null;
-async function hisLoad(){try{HIS=await getj('/api/history')}catch(x){$('hmsg').textContent='The print log cannot be read from the PC.';return}hisDraw()}
+const HDEMO=location.pathname.startsWith('/demo');let HIS=null,HISJ='';try{if(!HDEMO){HISJ=localStorage.his||'';HIS=HISJ?JSON.parse(HISJ):null}}catch(e){HIS=null;HISJ=''}
+async function hisLoad(){hisDraw();   /* the list kept from last time shows at once; it is drawn again only when the PC has something new */
+  let d;try{d=await getj('/api/history')}catch(x){if(!HIS)$('hmsg').textContent='The print log cannot be read from the PC.';return}
+  const j=JSON.stringify(d);if(HIS&&j==HISJ)return;HIS=d;HISJ=j;try{if(!HDEMO)localStorage.his=j}catch(e){}hisDraw()}
 async function hisOpen(m,b){const was=b.textContent;b.disabled=true;b.textContent='Loading';
   try{const r=await fetch('/api/history/file/'+m.file);if(!r.ok)throw 0;const f=new File([await r.blob()],m.name);tab('prepare');await prepLoad(f);if(m.sliced)$('pslice').click()}
   catch(x){toast('The file cannot be read from the PC')}b.disabled=false;b.textContent=was}
 function hisDraw(){if(!HIS)return;const q=$('hq').value.trim().toLowerCase(),rows=HIS.filter(h=>!q||[h.title,h.date,h.spools,h.status,h.folder].join(' ').toLowerCase().includes(q));
   $('htot').textContent=rows.length+' of '+HIS.length;$('hmsg').textContent=rows.length?'':HIS.length?'No print matches.':'No print is logged yet.';
-  const st=/fail|cancel|stop|abort/i,ok=/finish|success|done/i;
+  const st=/fail|cancel|stop|abort/i,ok=/finish|success|done/i,mod=hisView()=='model';
+  for(const b of $('hview').children)b.setAttribute('aria-pressed',String(b.dataset.v==(mod?'model':'photo')));
   $('hlist').replaceChildren(...rows.map(h=>el('button',{className:'hc',type:'button',onclick:()=>hisShow(h)},
-    h.photo||h.card?el('img',{alt:(h.photo?'Camera photo at the end of ':'Summary page of ')+h.title,loading:'lazy',src:'/api/history/file/'+(h.photo||h.card)}):el('span',{className:'none',textContent:'No photo'}),
+    hisPic(h,mod),
     el('div',{},el('b',{textContent:h.title}),
       el('small',{textContent:[h.hours==null?'':h.hours+' h',h.grams==null?'':h.grams+' g',h.spools].filter(Boolean).join(' · ')||'\u00a0'}),
       el('small',{className:'hf'},el('span',{textContent:'#'+h.n+' · '+h.date}),el('em',{className:st.test(h.status)?'bad':ok.test(h.status)?'ok':'',textContent:h.status||''}))))))}
+/* the card picture: the model as the slicer drew it (kept inside the 3MF) or the camera photo of the finished print; one stands in for the other when missing */
+function hisView(){try{return localStorage.hview=='model'?'model':'photo'}catch(e){return 'photo'}}
+function hisPic(h,mod){const real=h.photo||h.card,none=()=>el('span',{className:'none',textContent:'No photo'});if(!(mod&&h.model)&&!real)return none();
+  const u=t=>'/api/history/thumb/'+t,m=mod&&h.model,i=el('img',{alt:(m?'Model of ':h.photo?'Camera photo at the end of ':'Summary page of ')+h.title,loading:'lazy',decoding:'async',src:u(m?h.model:real)});
+  if(m){i.className='hmod';i.onerror=()=>{i.onerror=null;if(real){i.className='';i.src=u(real)}else i.replaceWith(none())}}return i}
 function hisShow(h){let d=$('hd');if(!d){d=el('dialog',{id:'hd'});document.body.append(d);d.onclick=e=>{if(e.target==d)d.close()}}
   const pic=(t,alt)=>el('img',{alt,src:'/api/history/file/'+t}),dd=(t,v)=>v==null||v===''?[]:[el('div',{},el('dt',{textContent:t}),el('dd',{textContent:String(v)}))];
   d.replaceChildren(el('div',{className:'hdh'},el('h2',{textContent:'#'+h.n+' '+h.title}),el('button',{type:'button',textContent:'Close',onclick:()=>d.close()})),
     el('div',{className:'hb'},
       el('dl',{},...dd('Date',h.date),...dd('Result',h.status),...dd('Filament',h.grams==null?null:h.grams+' g'),...dd('Spools',h.spools),...dd('Print time',h.hours==null?null:h.hours+' h'),...dd('Electricity (est.)',h.kwh==null?null:h.kwh+' kWh'+(h.power_thb==null?'':' · ฿'+h.power_thb))),
       ...(h.photo?[el('div',{},el('h3',{textContent:'Last photo from the printer camera'}),pic(h.photo,'Printer camera photo at the end of '+h.title))]:[el('p',{className:'dim',textContent:'No camera photo is kept for this print.'})]),
+      ...(h.model?[(()=>{const b=el('div',{},el('h3',{textContent:'Model before printing'}),el('img',{alt:'Model of '+h.title,src:'/api/history/thumb/'+h.model}));b.lastChild.onerror=()=>b.remove();return b})()]:[]),
       ...(h.card?[el('div',{},el('h3',{textContent:'Summary page'}),pic(h.card,'Summary page of '+h.title))]:[]),
       el('div',{},el('h3',{textContent:'Model files'+(h.folder?' · '+h.folder:'')}),...(h.models.length?h.models.map(m=>el('div',{className:'hm'},
         el('span',{},m.name,el('small',{textContent:m.mb+' MB'})),el('button',{type:'button',textContent:m.sliced?'Open in Preview':'Open in Prepare',onclick:async e=>{await hisOpen(m,e.target);d.close()}}))):
         [el('p',{className:'dim',textContent:'No model file is kept for this print.'})]))));
   d.showModal()}
-$('hq').oninput=hisDraw;
+$('hq').oninput=hisDraw;$('hview').onclick=e=>{const b=e.target.closest('button');if(!b)return;try{localStorage.hview=b.dataset.v}catch(x){}hisDraw()};
 /* Settings: printer connection. The access code is only ever sent to the PC, never read back */
 async function setupLoad(){let s;try{s=await getj('/api/setup')}catch(x){return}
   $('psip').value=s.ip;$('pssn').value='';$('pssn').placeholder=s.serial?'saved, ends in '+s.serial:'on the printer screen';
