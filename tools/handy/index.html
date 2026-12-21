@@ -531,7 +531,7 @@ function draw(s){
   if(s.state==null){$('state').textContent='No data from the printer yet, trying again';lockAll(s);return}
   const codes=[...(s.hms||[])];if(s.print_error)codes.push(s.print_error);
   $('alert').hidden=!codes.length;
-  block('alert',codes,()=>[el('div',{textContent:codes.length?'Printer code '+codes.map(c=>c+(HMS[c]?': '+HMS[c]:'')).join(', '):''}),...(s.print_error?[el('button',{textContent:'Clear message',data:{act:'clearerror',ask:'Clear this error message on the printer?'}})]:[])]);
+  block('alert',codes,()=>[el('div',{textContent:codes.length?'Printer code '+codes.map(c=>{const t=((s.codes||[]).find(x=>x.code==c)||{}).text||HMS[c];return c+(t?': '+t:'')}).join(' · '):''}),...(s.print_error?[el('button',{textContent:'Clear message',data:{act:'clearerror',ask:'Clear this error message on the printer?'}})]:[])]);
   $('state').textContent=TH[s.state]||s.state;$('state').className='st '+(s.state||'').toLowerCase();
   $('pct').replaceChildren(String(s.percent??0),el('small',{textContent:'%'}));$('bar').value=s.percent??0;
   $('eta').replaceChildren(...(act&&s.eta?[el('b',{textContent:dur(s.remaining_min)+' left'}),el('div',{className:'dim',textContent:'Done about '+s.eta})]:[]));

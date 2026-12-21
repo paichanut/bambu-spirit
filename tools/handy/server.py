@@ -663,9 +663,15 @@ class Chat:
         try:
             s = PRINTER.view()
             keep = ('online', 'state', 'job', 'percent', 'layer', 'remaining_min', 'eta', 'speed', 'nozzle', 'bed', 'humidity',
-                    'dry_left', 'hms', 'print_error', 'ams', 'light', 'auto_dry')
+                    'dry_left', 'hms', 'print_error', 'codes', 'ams', 'light', 'auto_dry')
             status = {k: s.get(k) for k in keep if k in s}
             status['chamber'] = (s.get('live') or {}).get('chamber')
+            asked = [{'code': c, 'text': code_text(c)} for c in dict.fromkeys(re.findall(r'\b[0-9A-Fa-f]{4}(?:[-_ ][0-9A-Fa-f]{4}){3}\b', text))][:6]
+            if status.get('codes') or asked:  # what a code means comes from Bambu's table, never from a guess
+                status['codes_asked_about'] = [{'code': a['code'], 'text': a['text'] or 'NOT IN THE TABLE'} for a in asked]
+                status['codes_rule'] = ('"codes" and "codes_asked_about" hold each printer code with Bambu\'s own text. Say in one short '
+                                        'line what that text says and what to do. A code with no text is unknown to you: say so, never '
+                                        'guess its meaning.')
             talk = ''.join('%s: %s\n' % ('User' if m['who'] == 'you' else 'You', m['text'][:600]) for m in past)
             card, link = None, re.search(r'https?://[^\s<>"\']{4,600}', text)
             facts = ''
@@ -812,6 +818,34 @@ def add_spool(d, who):
         _INV.update(key=None)
     print(time.strftime('%Y-%m-%d %H:%M:%S'), 'inventory: spool', code, 'added by', who, flush=True)
     return True, 'Added %s' % code, code
+
+
+_CODES = {'at': 0, 'key': None, 'd': {}}
+
+
+def code_text(code):
+    """Bambu's own English text of a printer code ('0500-0100-0003-0004', or the 8 digits of print_error), from the HMS
+    table Bambu Studio keeps on this PC (BambuStudio/hms under %APPDATA%). '' when the table does not know the code: no guess."""
+    c = _CODES
+    if time.time() - c['at'] > 600:
+        import glob
+        files = sorted(glob.glob(os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'hms', '*', 'hms_en_*.json')))
+        key = tuple((p, os.path.getmtime(p)) for p in files if os.path.exists(p))
+        if key != c['key']:
+            d = {}
+            for p in files:
+                try:
+                    with open(p, encoding='utf-8') as f:
+                        data = json.load(f)['data']
+                    for k in ('device_hms', 'device_error'):
+                        for e in data.get(k, {}).get('en', []):
+                            if e.get('intro') and e.get('ecode'):
+                                d[str(e['ecode']).upper()] = re.sub(r'\s+', ' ', str(e['intro'])).strip()[:400]
+                except Exception:
+                    pass
+            c.update(key=key, d=d)
+        c['at'] = time.time()
+    return c['d'].get(str(code or '').replace('-', '').replace('_', '').upper(), '')
 
 
 LOG_FILE = os.path.join(bambu.ROOT, 'filaments', 'print_log.json')
@@ -1828,6 +1862,7 @@ class Printer:
                    humidity=int(float(u.get('humidity_raw') or 0)) or None, dry_left=int(u.get('dry_time') or 0),
                    control=not self._signed(p), live=commands.extras(p), set=commands.settings(p), objects=self._objects(s.get('job')), auto_dry=self.auto_dry(),
                    layer_report=not os.path.exists(NOLAYER))
+        out['codes'] = [{'code': c, 'text': code_text(c)} for c in list(s.get('hms') or []) + ([s['print_error']] if s.get('print_error') else [])]
         return out
 
     def nozzle(self):
@@ -2020,7 +2055,7 @@ V1 = {
  'auth': 'Send "Authorization: Bearer <key>" (or "X-API-Key: <key>"). A read key reads; a control key can also POST /api/v1/do.',
  'endpoints': {
   'GET /api/v1': 'this list (no key needed)',
-  'GET /api/v1/status': 'printer state, job, progress, temperatures, AMS, errors, settings',
+  'GET /api/v1/status': 'printer state, job, progress, temperatures, AMS, errors (codes: each code with its text), settings',
   'GET /api/v1/ams': 'AMS slots, humidity, drying time left',
   'GET /api/v1/photo': 'newest stored camera picture (image)',
   'GET /api/v1/frame': 'live camera picture (JPEG, can take up to 12 s)',
