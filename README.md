@@ -21,6 +21,8 @@ browser with made-up data. The pictures below are from that demo.
 | ![Inventory](tools/handy/docs/inventory.jpg) | ![History](tools/handy/docs/history.jpg) |
 | **Settings**: printer options, automatic AMS drying, dark mode | **Printer Spirit**: chat with Hermes about the printer; takes links, files and pictures |
 | ![Settings](tools/handy/docs/settings.jpg) | ![Printer Spirit](tools/handy/docs/machine-spirit.jpg) |
+| **Orders**: shop orders, what has to be printed, which spools go into the AMS | |
+| ![Orders](tools/handy/docs/orders.jpg) | |
 
 ## Install
 
@@ -56,13 +58,18 @@ No licence has been chosen yet.
   itself when the AMS humidity is at the drying limit, and at the latest in time to be finished. It does not start when
   another print ran in between (the bed may not be empty). Telegram says when it starts, when it could not, and at the
   finish time only if the print is not done.
+- **Orders**: shop orders sent in with `POST /api/v1/orders` (control key; any platform, the same order number is taken
+  once). Each product is looked up by its SKU in `SKU\index.json` and `SKU\<SKU>_<name>\product.json` (colours, AMS plan,
+  picture, model files; that folder is not part of this repository). The tab shows what to print, opens the model in
+  Prepare, and compares the AMS plan with the spools in the printer: keep, swap or load. A new order calls
+  `notify-line-telegram.ps1` once, without the customer's name. No shop platform is connected here; it only takes orders.
 - **API**: `/api/v1` (status, camera frame, control with a control key, print jobs with slicing). `GET /api/v1` lists it.
 - **Chat**: questions go to `hermes chat` on the PC with the printer status in front; it answers, it does not act.
 
 ## Files
 
 - `tools/bambu_api/`: the printer client (MQTT, FTPS, camera), AMS drying and the command list.
-- `tools/handy/server.py`: everything on the server. `slice_job.py`, `make_process_schema.py`, `process_schema.json`: slicing with
+- `tools/handy/server.py`: everything on the server. `orders.py`: the Orders tab's store and AMS comparison. `slice_job.py`, `make_process_schema.py`, `process_schema.json`: slicing with
   Bambu Studio's command line and its process settings.
 - `index.html`: the page. The `*_patch.py` files are the record of how each feature was added to it
   (`python -I <patch>.py index.html`; every replacement must match exactly once). They are already applied.
