@@ -3,7 +3,7 @@
 
   python bambu.py status [--json] [--raw]
   python bambu.py snapshot [-o file.jpg]
-  python bambu.py send <file.gcode.3mf> --plate N --ams-map 0,2 [--no-ams] [--bed-level] [--timelapse] --yes
+  python bambu.py send <file.gcode.3mf> --plate N --ams-map 0,2 [--no-ams] [--bed-level] [--no-timelapse] --yes   (timelapse is on unless --no-timelapse)
   python bambu.py speed silent|standard|sport|ludicrous
   python bambu.py pause|resume|stop --yes
   python bambu.py light on|off
@@ -580,8 +580,10 @@ def cmd_send(a):
         stop.append('the printer reports no USB stick: FTPS can only store files on one')
     # 0300400C = "The task was canceled": stays in the report after a user's stop until the next job starts, not a fault
     canceled = s['state'] == 'FAILED' and s['print_error'] == '0300400C'
-    if s['hms'] or (s['print_error'] and not canceled):
-        stop.append('printer has codes: %s %s' % (' '.join(s['hms']), s['print_error'] or ''))
+    # 0500-0100-0003-0004 = SD card nearly full: a warning, not a fault; the upload's size check below catches a real failure
+    hms = [h for h in s['hms'] if not h.startswith('0500-0100-0003-0004')]
+    if hms or (s['print_error'] and not canceled):
+        stop.append('printer has codes: %s %s' % (' '.join(hms), s['print_error'] or ''))
     if info['nozzle'] and p.get('nozzle_diameter') and float(info['nozzle']) != float(p['nozzle_diameter']):
         stop.append('file is for a %s nozzle, printer has %s' % (info['nozzle'], p['nozzle_diameter']))
     slots = {x['index']: x for x in s['ams']}
@@ -599,7 +601,7 @@ def cmd_send(a):
         if t.get('type') != typ:
             stop.append('filament %d is %s but the slot has %s' % (i, typ, t.get('type', 'nothing')))
     remote = re.sub(r'[^\w.\-]', '_', base, flags=re.ASCII)
-    payload = print_payload(remote, re.sub(r'(\.gcode)?\.3mf$', '', base), a.plate, m, a.bed_level, a.timelapse)
+    payload = print_payload(remote, re.sub(r'(\.gcode)?\.3mf$', '', base), a.plate, m, a.bed_level, not a.no_timelapse)
     if a.dry_run:
         pr.close()
         say('DRY RUN, nothing uploaded or sent:', json.dumps(payload, ensure_ascii=False))
@@ -611,6 +613,12 @@ def cmd_send(a):
     say('uploading %s ...' % remote)
     say('uploaded %d KB' % (ftps_upload(pr.ip, pr.code, a.file, remote) // 1024))
     remember_job(payload['print']['subtask_name'], info)
+    try:                                             # never let the speed plan stop a print
+        import speed_plan
+        st = speed_plan.write(payload['print']['subtask_name'], a.file, a.plate, on=not a.no_auto_speed)
+        say('speed plan: %s' % (', '.join('layer %d %s' % (n, w) for n, w in st) or 'none'))
+    except Exception as e:
+        say('speed plan failed (print goes on): %s' % e)
     rc = report_reply(pr.command(payload, wait=10), 'print start')
     time.sleep(3)
     pr.state, pr.got_full = {}, False
@@ -683,7 +691,10 @@ def main():
     s = sub.add_parser('send'); s.add_argument('file'); s.add_argument('--plate', type=int, default=1)
     s.add_argument('--ams-map', help='comma list, one per filament in the slice: AMS index (A1=0..A4=3), -1 unused, 254 external')
     s.add_argument('--no-ams', action='store_true'); s.add_argument('--bed-level', action='store_true')
-    s.add_argument('--timelapse', action='store_true'); s.add_argument('--yes', action='store_true'); s.add_argument('--dry-run', action='store_true')
+    s.add_argument('--no-auto-speed', action='store_true', help='no speed changes by layer (speed_plan.py) for this print')
+    s.add_argument('--timelapse', action='store_true', help='default anyway (kept for old callers)')
+    s.add_argument('--no-timelapse', action='store_true', help='user 2026-12-22: timelapse is on for every print unless this is given')
+    s.add_argument('--yes', action='store_true'); s.add_argument('--dry-run', action='store_true')
     for c in ('pause', 'resume', 'stop'):
         s = sub.add_parser(c); s.add_argument('--yes', action='store_true'); s.add_argument('--dry-run', action='store_true')
         s.add_argument('--fixed', action='store_true', help='resume although a code is shown: the user said it is fixed')

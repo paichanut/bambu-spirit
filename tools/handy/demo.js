@@ -16,9 +16,9 @@ const tile=(k,col,txt)=>pic(k,()=>svg(400,300,'<rect width="400" height="300" fi
 const COL=['2f7de1','e5484d','f5b82e','3fb96b','8e5bd0','f2f2f2','222326','f08a3c'];
 function img(u){const p=u.split('?')[0];
   if(p=='/api/photo'||p=='/api/frame'||p.startsWith('/api/chat/pic/'))return cam();
-  if(p.startsWith('/api/history/file/')||p.startsWith('/api/history/thumb/')){const n=+p.split('-')[1]||0;return pic('h'+n,()=>svg(640,480,bed(COL[n%8],'Demo photo of print #'+(42-n))))}
+  if(p.startsWith('/api/history/file/')||p.startsWith('/api/history/thumb/'))return '/demo-benchy-'+((+p.split('-')[1]||0)%8)+'.jpg'
   if(p.endsWith('/thumb'))return tile('thumb','3fb96b','Sliced plate (demo)');
-  if(p.startsWith('/api/recent/')||p.startsWith('/api/demo/cover/')){const n=+p.split('/').pop()||0;return tile('c'+n,COL[n%8],'Demo model '+(n+1))}
+  if(p.startsWith('/api/recent/'))return '/demo-benchy-'+((+p.split('/').pop()||0)%8)+'.jpg';   /* the real 3DBenchy, drawn from demo-benchy.stl in 8 colours */
   return tile('x','9aa3ab','Demo picture')}
 const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
 Object.defineProperty(HTMLImageElement.prototype,'src',{get(){return d.get.call(this)},set(v){d.set.call(this,typeof v=='string'&&v.startsWith('/api/')?img(v):v)}});
@@ -44,12 +44,16 @@ const SP=[['PLA-001-BL','Blue','#2F7DE1','PLA','A1','in use',1000,640],['PLA-002
 const INV=()=>({updated:day(0),rule:'MAT-NNN-CC (demo data)',next:[['PLA','PLA',5],['PET','PETG',2],['TPU','TPU',1]].map(([prefix,material,n])=>({prefix,material,number:String(n+1).padStart(3,'0'),last:prefix+'-'+String(n).padStart(3,'0')})),
   spools:SP.map(([code,colour,hex,material,where,st,start,left])=>({code,hex,brand:'Demo Filament Co.',material,colour,where,status:st,price:399,per_g:+(399/start).toFixed(3),bought:'',received:'',start_g:start,left_g:left,
     notes:'Made-up spool for the demo.',shop:'Demo shop',buy_url:'',label:false,settings:{status:'tested',preset:'Generic '+material.split(' ')[0]+' @BBL P2S',nozzle_first_c:'220',nozzle_c:'220',bed_textured_pei_c:'55',bed_cool_supertack_c:'',fan_pct:'100',max_flow_mm3s:'12',flow_ratio:'0.98',label:'190-230',notes:''}}))});
-const NAMES=['Benchy boat','Cable clip x12','Headphone hook','Plant pot, 12 cm','Desk name plate','Spool tag set','Phone stand','Drawer divider'];
-const HIS=()=>NAMES.map((t,i)=>({n:42-i,date:day(i),title:t,status:i==3?'FAILED at layer 7':'finished',grams:+(8+i*11.3).toFixed(2),hours:+(0.6+i*0.7).toFixed(2),spools:['Blue PLA','White PLA','Red PETG','Black PLA'][i%4],
-  kwh:+((0.6+i*0.7)*0.15).toFixed(2),power_thb:+((0.6+i*0.7)*0.15*4.2).toFixed(2),card:'',photo:i%3==2?'':'demo-'+i,folder:'',models:[]}));
-const REC=()=>NAMES.slice(0,6).map((t,i)=>({name:t,at:day(i)+' 1'+i+':30',hours:+(0.6+i*0.7).toFixed(2),grams:+(8+i*11.3).toFixed(1),pic:String(i),colors:[[COL[i%8].toUpperCase()],[COL[(i+3)%8].toUpperCase()]].slice(0,1+i%2)}));
-const MOD=q=>({ok:true,total:16,page:0,items:['Articulated dragon','Stackable bins','Headphone stand','Cable organiser','Self-watering pot','Phone dock','Fidget cube','Wall hook set','Lamp shade','Pen holder','Soap dish','Keychain tag','Spool holder','Drawer box','Card case','Bag clip']
-  .filter(t=>!q||t.toLowerCase().includes(q.toLowerCase())).map((t,i)=>({id:1000+i,title:t+' (demo)',cover:'/api/demo/cover/'+i,by:'Demo maker '+(i%5+1),likes:120+i*37,downloads:400+i*91,prints:90+i*23,url:'https://makerworld.com/'}))});
+const CN=['Blue PLA','Red PETG','Yellow PLA','Green PLA','Purple PLA','White PLA','Black PLA','Orange PETG'],NAMES=CN.map(c=>'3DBenchy, '+c[0].toLowerCase()+c.slice(1));
+const HIS=()=>NAMES.map((t,i)=>({n:42-i,date:day(i),title:t,status:i==3?'FAILED at layer 7':'finished',grams:+(8+i*11.3).toFixed(2),hours:+(0.6+i*0.7).toFixed(2),spools:CN[i],
+  kwh:+((0.6+i*0.7)*0.15).toFixed(2),power_thb:+((0.6+i*0.7)*0.15*4.2).toFixed(2),card:'',photo:'demo-'+i,folder:'',models:[]}));
+const REC=()=>NAMES.map((t,i)=>({name:t,at:day(i)+' 1'+i+':30',hours:+(0.6+i*0.7).toFixed(2),grams:+(8+i*11.3).toFixed(1),pic:String(i),colors:[[COL[i%8].toUpperCase()]]}));
+/* Models: real MakerWorld models, a snapshot kept in demo-models.json (their public search, most popular); pictures come from MakerWorld */
+let MODS=null;
+async function MOD(q,sort,page){if(!MODS){try{MODS=(await (await real('/demo-models.json')).json()).items||[]}catch(e){MODS=[]}}
+  let a=MODS.filter(m=>!q||(m.title+' '+m.by).toLowerCase().includes(q.toLowerCase()));
+  if(sort=='likes'||sort=='downloads')a=[...a].sort((x,y)=>y[sort]-x[sort]);
+  return {ok:true,total:a.length,page,items:a.slice(page*20,page*20+20)}}
 const CH={busy:false,note:'',live:'',material:'PLA',log:[]};
 function chat(t){CH.log.push({who:'you',text:t||'(attachment)',at:Date.now()/1000|0});CH.busy=true;CH.note='Printer Spirit is thinking';
   const s=status(),ans=/camera|photo|picture|กล้อง|รูป|ภาพ/i.test(t)?'Here is the bed right now: one part in the middle, nothing loose. (Demo: the picture is drawn, not from a camera.)':
@@ -68,7 +72,7 @@ window.fetch=async(u,o={})=>{const url=String(u&&u.url||u);if(!url.startsWith('/
     if(p=='/api/inventory')return J(INV());
     if(p=='/api/history')return J(HIS());
     if(p=='/api/recent')return J(REC());
-    if(p=='/api/models')return J(MOD(q.get('q')||''));
+    if(p=='/api/models')return J(await MOD(q.get('q')||'',q.get('sort')||'',+q.get('page')||0));
     if(p=='/api/chat')return J(CH);
     if(p=='/api/setup')return J({ip:'192.168.1.50',serial:'1234',has_code:true,spirit:true,hermes_found:true,connected:true});
     return J({msg:'Not in the demo'},404)}

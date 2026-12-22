@@ -1433,7 +1433,7 @@ class Jobs:
                 j['state'] = 'starting'
                 self._save(j)
         cmd = [sys.executable, os.path.join(HERE, '..', 'bambu_api', 'bambu.py'), 'send', j['file'], '--plate', str(j['plate']),
-               '--ams-map', ','.join(str(x) for x in m)] + ([] if d.get('timelapse') is False else ['--timelapse']) \
+               '--ams-map', ','.join(str(x) for x in m)] + (['--no-timelapse'] if d.get('timelapse') is False else []) \
             + (['--bed-level'] if d.get('bed_level') is True else []) + (['--dry-run'] if dry else ['--yes'])
         try:
             r = subprocess.run(cmd, capture_output=True, encoding='utf-8', errors='replace', timeout=600, stdin=subprocess.DEVNULL,
@@ -2047,7 +2047,9 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/manifest.json': ('m
           '/icon-192.png': ('icon-192.png', 'image/png'), '/icon-512.png': ('icon-512.png', 'image/png'),
           '/icon-maskable.png': ('icon-maskable.png', 'image/png'), '/apple-touch-icon.png': ('apple-touch-icon.png', 'image/png'),
           '/demo.js': ('demo.js', 'text/javascript; charset=utf-8'), '/demo-process.json': ('demo-process.json', 'application/json; charset=utf-8'),
-          '/demo-benchy.stl': ('demo-benchy.stl', 'model/stl')}
+          '/demo-benchy.stl': ('demo-benchy.stl', 'model/stl'),
+          '/demo-models.json': ('demo-models.json', 'application/json; charset=utf-8'),
+          **{'/demo-benchy-%d.jpg' % i: ('demo-benchy-%d.jpg' % i, 'image/jpeg') for i in range(8)}}
 
 
 V1 = {
