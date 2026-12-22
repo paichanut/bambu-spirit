@@ -176,6 +176,23 @@ dialog::backdrop{background:#0009}
 #imake{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#icode{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;align-self:center}
 #iadd{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;margin-top:14px}#iadd input[type=color]{padding:2px;min-height:44px}
 @media(max-width:999px){nav button{font-size:10.5px;letter-spacing:-.2px}}
+#obadge{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;border-radius:9px;background:#fff;color:#00843c;font-size:11px;line-height:18px;vertical-align:1px}
+@media(min-width:1000px) and (max-width:1280px){nav{margin-left:8px}nav button{padding:4px 10px}}
+#obar{display:flex;justify-content:flex-end;margin-bottom:10px}#obar .seg button{padding:6px 14px}
+.oc{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:14px;overflow:hidden}
+.oh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 12px;background:var(--head);border-bottom:1px solid var(--line)}.oh .sp{flex:1}.oh select,.oh button{width:auto;min-height:36px;padding:4px 12px;margin:0}
+.otag{padding:2px 10px;border-radius:12px;background:var(--go);color:var(--on-go);font-size:13px;font-weight:650}.otag.sample{background:var(--warnbg);color:var(--warn)}
+.onote{margin:8px 12px 0;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:14px}.oi .onote{margin:8px 0 0}
+.oi{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 14px;padding:12px}.oi+.oi{border-top:1px solid var(--line)}.oams{grid-column:2}.oi>img,.oi>.none{grid-row:span 2}
+.oi>img,.oi>.none{width:150px;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--sunk);display:grid;place-items:center;color:var(--dim);font-size:13px}
+.oi b{font-size:16px}.oi small{display:block;color:var(--dim);font-size:13px;margin-top:3px}.oi small.bad{color:var(--bad)}.oi h3{margin:10px 0 6px;font-size:14px}
+.obtn{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.obtn button{width:auto;padding:6px 14px}.owait{padding:5px 10px;border:1px dashed var(--line);border-radius:8px;color:var(--dim);font-size:14px}
+.oa{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.oar{display:grid;grid-template-columns:40px 22px minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center;padding:8px 10px;background:var(--head)}.oar+.oar{border-top:1px solid var(--line)}
+.oar>b{font-size:15px;text-align:center;padding:3px 0;border-radius:6px;background:var(--sunk)}.oar strong{font-weight:650;font-size:14px}.oar em{font-style:normal;font-weight:700;font-size:14px}
+.oar.keep em{color:var(--go)}.oar.swap em,.oar.load em{color:var(--warn)}.oar.external em,.oar.noslot em{color:var(--bad)}
+.odot{display:block;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--sunk)}
+@media(max-width:560px){nav{overflow-x:auto;grid-auto-columns:minmax(47px,1fr);scrollbar-width:none}#obadge{margin-left:2px}.oi{grid-template-columns:84px minmax(0,1fr);gap:4px 10px}.oi>img,.oi>.none{width:84px;grid-row:auto}.oams{grid-column:1/-1}.oar{grid-template-columns:34px 20px minmax(0,1fr)}.oar>span:last-child{grid-column:1/-1}}
 #hbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}#hbar input{margin:0}#hbar .seg button{padding:6px 12px}.hc img.hmod{object-fit:contain}
 #hlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .hc{display:block;width:100%;padding:0;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--head)}
@@ -268,7 +285,7 @@ dialog::backdrop{background:#0009}
 <div id="app" hidden>
   <header><img src="/icon-192.png" alt=""><h1>Pai P2S</h1>
     <nav role="tablist" aria-label="Sections">
-      <button role="tab" data-tab="models">Models</button><button role="tab" data-tab="prepare">Prepare</button><button role="tab" data-tab="preview">Preview</button>
+      <button role="tab" data-tab="orders">Orders<b id="obadge" hidden></b></button><button role="tab" data-tab="models">Models</button><button role="tab" data-tab="prepare">Prepare</button><button role="tab" data-tab="preview">Preview</button>
       <button role="tab" data-tab="watch">Device</button><button role="tab" data-tab="control">Control</button>
       <button role="tab" data-tab="filament">AMS</button><button role="tab" data-tab="inventory" aria-label="Inventory"><span class="w-only">Inventory</span><span class="n-only">Stock</span></button><button role="tab" data-tab="history">History</button><button role="tab" data-tab="settings">Settings</button>
     </nav>
@@ -412,6 +429,13 @@ dialog::backdrop{background:#0009}
     </div></section>
   </div>
 
+  <div class="tab" id="orders" hidden>
+    <section><div class="ph"><span>Orders</span><span class="dim" id="otot"></span></div><div class="pb">
+      <div id="obar"><div class="seg" id="oview" role="group" aria-label="Which orders to show"><button type="button" data-v="open">To print</button><button type="button" data-v="all">All</button></div></div>
+      <div id="olist"></div><p class="dim" id="omsg"></p>
+    </div></section>
+  </div>
+
   <div class="tab" id="history" hidden>
     <section><div class="ph"><span>Print history</span><span class="dim" id="htot"></span></div><div class="pb">
       <div id="hbar"><input id="hq" type="search" placeholder="Search name, date, filament" aria-label="Search prints" autocomplete="off">
@@ -483,7 +507,7 @@ const active=s=>['RUNNING','PAUSE','PREPARE','SLICING'].includes(s&&s.state);
 const wide=matchMedia('(min-width:1000px)'),DEV=['watch','control','filament'];let cur='watch';
 function tab(n){cur=n;const dev=DEV.includes(n),both=wide.matches&&dev;all('.tab').forEach(t=>t.hidden=both?!DEV.includes(t.id):t.id!=n);$('device').hidden=!dev;
   all('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==n||(both&&b.dataset.tab=='watch')));if(live&&!both&&n!='watch'){stopLive();tick()}try{localStorage.tab=n}catch(e){}
-  if(n=='inventory')invLoad();if(n=='settings')setupLoad();if(n=='history')hisLoad();
+  if(n=='inventory')invLoad();if(n=='settings')setupLoad();if(n=='history')hisLoad();if(n=='orders')ordLoad();
   if(n=='models'){recentLoad();if(!mdone)msearch(0)}
   if(n=='prepare'){loadJobs();if(!proc)loadProc();requestAnimationFrame(drawView)}if(n=='preview')pollJob();if(n=='watch'&&!wide.matches&&last)tick()}
 wide.addEventListener('change',()=>tab(cur));
@@ -565,7 +589,7 @@ function amsLine(a){if(a.ext||a.empty||!AINV)return [];const x=AINV[a.slot];if(!
 async function tick(){
   clearTimeout(timer);
   try{const r=await fetch('/api/status');if(r.status==401){$('sso').hidden=!(await r.json()).sso;show(false);return}
-    if(!r.ok)throw 0;const s=await r.json();show(true);draw(s)}
+    if(!r.ok)throw 0;const s=await r.json();show(true);draw(s);ordBadge(s.orders_new)}
   catch(e){$('conn').textContent='PC not answering, trying again';$('dot').className='';lockAll(null)}
   if(!document.hidden)timer=setTimeout(tick,wide.matches||DEV.includes(cur)?3000:9000);
 }
@@ -638,6 +662,54 @@ $('iadd').onsubmit=async e=>{e.preventDefault();const code=$('icode').textConten
       hex:ihexSet?$('ihex').value:'',start_g:$('ig').value,price_thb:$('iprice').value,shop:$('ishop').value,notes:$('inote').value});
     if(!a.ok)toast(a.msg||'Not added');else{toast('Added '+a.code+'. Write this code on the spool.');$('iadd').reset();ihexSet=false;await invLoad()}}
   catch(x){toast('The PC is not answering')}b.disabled=false};
+/* Orders: what the shops sent in. Each product shows its photo, its model files and what has to go in which AMS slot.
+   Nothing is printed from here: "Open in Prepare" only loads the model, the same as picking the file by hand. */
+let ORD=null,ORDJ='',ordT=0;const OST={new:'New',printing:'Printing',done:'Done',cancelled:'Cancelled'},OACT={keep:'Keep',swap:'Swap',load:'Put in',external:'External',noslot:'No slot'};
+function ordBadge(n){const b=$('obadge');if(n==null)return;b.hidden=!n;b.textContent=n||''}
+function ordView(){try{return localStorage.oview=='all'?'all':'open'}catch(e){return 'open'}}
+async function ordLoad(){clearTimeout(ordT);if(cur=='orders')ordT=setTimeout(ordLoad,60000);
+  let d;try{d=await getj('/api/orders')}catch(x){if(!ORD)$('omsg').textContent='The orders cannot be read from the PC.';return}
+  const j=JSON.stringify(d);ordBadge(d.new);if(j==ORDJ)return;ORD=d;ORDJ=j;ordDraw()}
+async function ordSet(o,b){let c=0,a={msg:'The PC is not answering'};try{[c,a]=await post('/api/orders/'+o.id,b)}catch(x){}toast(a.msg||'');ordLoad()}
+async function ordOpen(sku,i,m,b){const was=b.textContent;b.disabled=true;b.textContent='Loading';
+  try{const r=await fetch('/api/orders/model/'+sku+'/'+i);if(!r.ok)throw 0;const f=new File([await r.blob()],m.name);tab('prepare');await prepLoad(f)}
+  catch(x){toast('The file cannot be read from the PC')}b.disabled=false;b.textContent=was}
+function ordAms(r){const dot=el('i',{className:'odot'});if(/^#[0-9a-f]{6}$/i.test(r.hex||''))dot.style.background=r.hex;
+  const why=r.act=='keep'?'Already in '+r.slot+(r.plan_slot&&r.plan_slot!=r.slot?' (the plan says '+r.plan_slot+')':'')
+    :r.act=='swap'?'Take out '+[r.out.code,r.out.colour].filter(Boolean).join(' ')+', put this in'
+    :r.act=='load'?'The slot is free: put this in'
+    :r.act=='external'?'Holder at the back. TPU never goes in the AMS'
+    :'More colours than free AMS slots: print this colour in another round';
+  const note=!r.known?'Not in the inventory':r.gone?'This spool is empty':[r.act=='keep'||!r.where?'':'Now: '+r.where,r.left_g==null?'':r.left_g+' g left'].filter(Boolean).join(' · ');
+  return el('div',{className:'oar '+r.act},el('b',{textContent:r.slot||'–'}),dot,
+    el('span',{},el('strong',{textContent:[r.code,r.colour].filter(Boolean).join(' ')}),el('small',{className:!r.known||r.gone?'bad':'',textContent:note})),
+    el('span',{},el('em',{textContent:OACT[r.act]}),el('small',{textContent:why})))}
+function ordItem(it){const p=it.product;
+  if(!p)return el('div',{className:'oi'},el('span',{className:'none',textContent:'?'}),el('div',{},el('b',{textContent:it.sku+' × '+it.qty}),el('small',{className:'bad',textContent:'This SKU is not in the catalog (SKU folder).'})));
+  const ch=p.ams.filter(r=>r.act=='swap'||r.act=='load').length;
+  return el('div',{className:'oi'},
+    p.pic?el('img',{alt:'Photo of '+p.name_en,loading:'lazy',src:'/api/orders/pic/'+it.sku}):el('span',{className:'none',textContent:'No photo'}),
+    el('div',{},el('b',{textContent:p.name_th+' × '+it.qty}),
+      el('small',{textContent:[it.sku,p.name_en,p.material,p.grams?p.grams+' g':'',p.print_min?p.print_min+' min each':''].filter(Boolean).join(' · ')}),
+      it.note?el('p',{className:'onote',textContent:'Customer note: '+it.note}):'',
+      p.needs?el('small',{textContent:'Also needs: '+p.needs}):'',
+      el('div',{className:'obtn'},...(p.models.length?p.models.map((m,i)=>el('button',{type:'button',textContent:'Open '+m.name+' in Prepare',onclick:e=>ordOpen(it.sku,i,m,e.currentTarget)}))
+        :[el('span',{className:'owait',textContent:'Model not downloaded yet'}),...(p.model_url?[el('a',{href:p.model_url,target:'_blank',rel:'noopener noreferrer',textContent:'Open on MakerWorld'})]:[])]))),
+    el('div',{className:'oams'},el('h3',{textContent:'AMS for this product'+(p.ams.length?': '+(ch?ch+' to change':'nothing to change'):'')}),
+      p.ams.length?el('div',{className:'oa'},...p.ams.map(ordAms)):el('p',{className:'dim',textContent:'No AMS plan in product.json.'})))}
+function ordDraw(){if(!ORD)return;const all=ordView()=='all',rows=ORD.orders.filter(o=>all||o.status=='new'||o.status=='printing');
+  for(const b of $('oview').children)b.setAttribute('aria-pressed',String(b.dataset.v==(all?'all':'open')));
+  $('otot').textContent=rows.length+' of '+ORD.orders.length;
+  $('omsg').textContent=(rows.length?'':all?'No order yet.':'Nothing waits to be printed.')+(ORD.inventory?'':' The inventory cannot be read, so the AMS advice is incomplete.')+(ORD.printer_online?'':' The printer is not answering: the AMS slots are taken from the inventory.');
+  $('olist').replaceChildren(...rows.map(o=>el('article',{className:'oc'},
+    el('div',{className:'oh'},el('span',{className:'otag',textContent:o.platform}),el('b',{textContent:o.customer||'No name'}),
+      el('span',{className:'dim',textContent:[o.order_no,new Date(o.at*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})].filter(Boolean).join(' · ')}),
+      o.sample||o.test?el('span',{className:'otag sample',textContent:o.sample?'Sample':'Test'}):'',el('span',{className:'sp'}),
+      el('select',{ariaLabel:'Status of this order',onchange:e=>ordSet(o,{status:e.target.value})},...ORD.states.map(s=>el('option',{value:s,textContent:OST[s]||s,selected:s==o.status}))),
+      el('button',{type:'button',textContent:'Remove',onclick:()=>{if(confirm('Remove this order from the list?'))ordSet(o,{delete:true})}})),
+    o.note?el('p',{className:'onote',textContent:'Order note: '+o.note}):'',
+    ...o.items.map(ordItem))))}
+$('oview').onclick=e=>{const v=e.target.dataset.v;if(!v)return;try{localStorage.oview=v}catch(x){}ordDraw()};
 /* History: every print in the print log, with its summary page (the Google Slides look), the last camera photo and the model files */
 const HDEMO=location.pathname.startsWith('/demo');let HIS=null,HISJ='';try{if(!HDEMO){HISJ=localStorage.his||'';HIS=HISJ?JSON.parse(HISJ):null}}catch(e){HIS=null;HISJ=''}
 async function hisLoad(){hisDraw();   /* the list kept from last time shows at once; it is drawn again only when the PC has something new */

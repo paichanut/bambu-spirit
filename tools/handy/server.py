@@ -43,6 +43,39 @@ KEYS = os.path.splitext(CONF)[0] + '_keys.json'        # API keys for /api/v1, h
 JOBS_DIR = os.path.join(os.path.dirname(CONF), '.pai_handy_run', 'jobs')      # uploads for /api/v1/jobs, on this PC
 SLICER = os.path.join(bambu.ROOT, '.agents', 'skills', 'bambu-studio-ai', 'scripts', 'slice.py')
 SLICE_JOB = os.path.join(HERE, 'slice_job.py')         # the same slicer with changed process settings
+import orders as orders_mod                             # shop orders for the Orders tab; kept on this PC (customer names)
+ORDERS = orders_mod.Orders(bambu.ROOT, os.path.join(os.path.dirname(CONF), '.pai_handy_run', 'orders.json'))
+NOTIFY = os.path.join(bambu.ROOT, 'notify-line-telegram.ps1')      # the printer alerts' own sender: LINE group and Telegram
+
+
+def order_alert(oid):
+    """A new order: one message to the LINE group and to Telegram saying what has to be printed. Once per order, never for
+    a sample. HANDY_WAKE_TEST=1 (tests): the text is only written to a file next to the orders, nothing is sent."""
+    o = ORDERS.claim_alert(oid)
+    if not o:
+        return
+    text = ORDERS.alert_text(o)
+
+    def run():
+        f = os.path.join(os.path.dirname(ORDERS.store), 'order_alert_%s.txt' % oid)
+        now = time.strftime('%Y-%m-%d %H:%M:%S')
+        try:
+            with open(f, 'w', encoding='utf-8') as h:
+                h.write(text)
+            if os.environ.get('HANDY_WAKE_TEST') == '1':
+                return print(now, 'order alert', oid, 'not sent (test run), text in', f, flush=True)
+            r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+                                "& '%s' -Text (Get-Content -Raw -Encoding UTF8 '%s')" % (NOTIFY, f)],
+                               capture_output=True, text=True, errors='replace', timeout=180, creationflags=0x08000000)
+            said = ' | '.join(l.strip()[:80] for l in (r.stdout or '').splitlines() if l.strip())
+            print(now, 'order alert', oid, bambu.redact(said)[:300] or 'no answer from the sender', flush=True)
+            os.remove(f)
+        except Exception as e:
+            print(now, 'order alert', oid, 'failed:', type(e).__name__, flush=True)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
 SESSION_S = 30 * 86400
 SSO_SESSION_S = 86400       # company sign-in: checked again every day, so a closed account loses access
 PHOTOS = ('cam_*.jpg', 'cam_*.png', 'watch_*.png', 'watch_*.jpg', 'snap_*.jpg')
@@ -2072,6 +2105,10 @@ V1 = {
                             '"name": "part.stl", "material": "PLA", "quality": "standard"} (also "layer", "plate", "set" as an object). '
                             'The link must be public https. -> {"id": "..."}',
   'GET /api/v1/jobs': 'jobs, newest first',
+  'GET /api/v1/orders': 'shop orders, each item with its product and what to put in which AMS slot',
+  'POST /api/v1/orders': 'control key only. A new order: {"platform": "Shopee", "order_no": "...", "customer": "...", "note": "...", '
+                         '"items": [{"sku": "YMK-ANI-1673394", "qty": 1, "note": "..."}]}. The same platform + order_no twice is kept once. '
+                         'It only shows on the Orders tab; nothing is printed by it.',
   'GET /api/v1/jobs/<id>': 'state (slicing, ready, failed, sent) and the plan: time, grams, build plate, filaments, matching AMS slots',
   'POST /api/v1/jobs/<id>/start': 'control key only. JSON {"slots": {"1": "A1"}, "bed_clear": true, "build_plate": "<from the plan>"} '
                                   'starts the print, with a timelapse. Optional "timelapse": false, "bed_level": true, "dry_run": true (checks only)',
@@ -2248,6 +2285,8 @@ class Web(BaseHTTPRequestHandler):
                 return self.out(*JOBS.start(j, d, k.get('name')))
             return self.out(404, {'ok': False, 'msg': 'Not found'})
         if method == 'GET':
+            if path == '/api/v1/orders':
+                return self.out(200, ORDERS.view(inventory(), PRINTER.view()))
             if path == '/api/v1/jobs':
                 return self.out(200, [{x: j.get(x) for x in ('id', 'name', 'state', 'error')} for j in
                                       sorted(JOBS.d.values(), key=lambda j: -j['at'])])
@@ -2266,6 +2305,14 @@ class Web(BaseHTTPRequestHandler):
                 return self.out(200, pic, 'image/jpeg') if pic else self.out(503, {'ok': False, 'msg': 'No live picture'})
             if path == '/api/v1/actions':
                 return self.out(200, dict(V1_ACTIONS, control=bool(k.get('control'))))
+        elif path == '/api/v1/orders':        # a shop platform (or a script) hands in an order
+            if not k.get('control'):
+                return self.out(403, {'ok': False, 'msg': 'This key is read-only'})
+            o, msg, made = ORDERS.add(d, k.get('name'))
+            if made:
+                print(time.strftime('%Y-%m-%d %H:%M:%S'), 'order', o['id'], o['platform'][:20], len(o['items']), 'items by key', k.get('name'), flush=True)
+                order_alert(o['id'])
+            return self.out(201 if made else 200 if o else 400, {'ok': bool(o), 'msg': msg, 'id': o and o['id']})
         elif path == '/api/v1/do':
             if not k.get('control'):
                 return self.out(403, {'ok': False, 'msg': 'This key is read-only'})
@@ -2339,6 +2386,7 @@ class Web(BaseHTTPRequestHandler):
             return self.out(401, {'msg': 'Sign in first', 'sso': self.sso_here()})
         if path == '/api/status':
             v = PRINTER.view()
+            v['orders_new'] = ORDERS.count_new()
             ph = PHOTO.now
             v['photo_at'] = int(ph[0]) if ph else None
             return self.out(200, v)
@@ -2367,6 +2415,24 @@ class Web(BaseHTTPRequestHandler):
                     return self.out(200, f.read(12 * 1024 * 1024), 'image/jpeg')
             except OSError:
                 return self.out(404, {'msg': 'Not found'})
+        if path == '/api/orders':             # Orders tab: shop orders, each product with what the AMS needs
+            return self.out(200, ORDERS.view(inventory(), PRINTER.view()))
+        op = re.fullmatch(r'/api/orders/(pic|model)/(YMK-[A-Z]{2,5}-\d{1,9})(?:/(\d{1,2}))?', path)
+        if op:
+            try:
+                if op[1] == 'pic':
+                    hit = ORDERS.picture(op[2])
+                    small = hit and history_thumb('o' + hit[0][:15], hit[1])
+                    if small:
+                        return self.out(200, small, 'image/jpeg', extra=(('Cache-Control', 'private, max-age=86400'),))
+                else:
+                    files, n = ORDERS.models(op[2]), int(op[3] or 0)
+                    if n < len(files) and files[n]['size'] <= 100 * 1024 * 1024:
+                        with open(files[n]['path'], 'rb') as f:
+                            return self.out(200, f.read(), 'application/octet-stream')
+            except OSError:
+                pass
+            return self.out(404, {'msg': 'Not found'})
         if path == '/api/history':            # History tab: every logged print
             return self.out(200, history())
         hf = re.fullmatch(r'/api/history/(file|thumb)/([0-9a-f]{16})', path)
@@ -2475,7 +2541,7 @@ class Web(BaseHTTPRequestHandler):
             n = -1
         api = self.path.split('?')[0].rstrip('/')
         api = api if api.startswith('/api/v1/') else ''      # key in a header, no cookie: no X-Handy needed there
-        if not 0 <= n <= 2000 or (not api and self.headers.get('X-Handy') != '1'):   # other sites cannot add this header
+        if not 0 <= n <= (20000 if api == '/api/v1/orders' else 2000) or (not api and self.headers.get('X-Handy') != '1'):   # other sites cannot add this header
             self.close_connection = True
             return self.out(400, {'msg': 'Bad request'})
         try:
@@ -2516,6 +2582,10 @@ class Web(BaseHTTPRequestHandler):
             return self.out(200 if ok else 409, {'ok': ok, 'msg': msg, 'code': code})
         if self.path == '/api/chat':
             ok, msg = CHAT.ask(str(d.get('text') or ''), AUTH.name(self.token()) or '', str(d.get('job') or ''), str(d.get('pic') or ''))
+            return self.out(200 if ok else 409, {'ok': ok, 'msg': msg})
+        od = re.fullmatch(r'/api/orders/([0-9a-f]{12})', self.path)
+        if od:                                # Orders tab: mark an order, or remove it from the list
+            ok, msg = ORDERS.change(od[1], d)
             return self.out(200 if ok else 409, {'ok': ok, 'msg': msg})
         job = re.fullmatch(r'/api/jobs/([0-9a-f]{12})/(start|delete|wake)', self.path)
         if job:

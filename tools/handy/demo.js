@@ -17,6 +17,7 @@ const COL=['2f7de1','e5484d','f5b82e','3fb96b','8e5bd0','f2f2f2','222326','f08a3
 function img(u){const p=u.split('?')[0];
   if(p=='/api/photo'||p=='/api/frame'||p.startsWith('/api/chat/pic/'))return cam();
   if(p.startsWith('/api/history/file/')||p.startsWith('/api/history/thumb/'))return '/demo-benchy-'+((+p.split('-')[1]||0)%8)+'.jpg'
+  if(p.startsWith('/api/orders/pic/'))return '/demo-benchy-'+((+p.split('-').pop()||0)%8)+'.jpg';
   if(p.endsWith('/thumb'))return tile('thumb','3fb96b','Sliced plate (demo)');
   if(p.startsWith('/api/recent/'))return '/demo-benchy-'+((+p.split('/').pop()||0)%8)+'.jpg';   /* the real 3DBenchy, drawn from demo-benchy.stl in 8 colours */
   return tile('x','9aa3ab','Demo picture')}
@@ -54,6 +55,13 @@ async function MOD(q,sort,page){if(!MODS){try{MODS=(await (await real('/demo-mod
   let a=MODS.filter(m=>!q||(m.title+' '+m.by).toLowerCase().includes(q.toLowerCase()));
   if(sort=='likes'||sort=='downloads')a=[...a].sort((x,y)=>y[sort]-x[sort]);
   return {ok:true,total:a.length,page,items:a.slice(page*20,page*20+20)}}
+/* Orders: made-up orders; the AMS advice is made up too */
+const ORDS=()=>{const am=[{plan_slot:'A1',slot:'A1',code:'PLA-001-BL',colour:'Blue',hex:'#1F5FBF',material:'PLA',left_g:640,where:'A1',known:true,gone:false,act:'keep'},
+  {plan_slot:'A2',slot:'A3',code:'PLA-004-YE',colour:'Yellow',hex:'#F2C200',material:'PLA',left_g:910,where:'shelf',known:true,gone:false,act:'swap',out:{code:'PET-001-RD',colour:'Red',hex:'#C8102E',material:'PETG'}}];
+  const P=(n,i)=>({name_th:n,name_en:n,material:'PLA',price_thb:89,colours:[],grams:12,print_min:36,needs:'',model_url:'',models:[],pic:true,ams:i?am.slice(0,1):am}),t=Date.now()/1000|0;
+  return {new:2,printer_online:true,inventory:true,states:['new','printing','done','cancelled'],orders:[
+    {id:'demo00000001',at:t-1800,platform:'Shopee',order_no:'DEMO-001',customer:'Demo customer A',note:'',status:'new',sample:true,items:[{sku:'YMK-DEMO-0',qty:2,note:'',product:P('3DBenchy, blue and yellow',0)}]},
+    {id:'demo00000002',at:t-7200,platform:'Lazada',order_no:'DEMO-002',customer:'Demo customer B',note:'Gift wrap, please',status:'new',sample:true,items:[{sku:'YMK-DEMO-2',qty:1,note:'',product:P('3DBenchy, yellow',1)}]}]}};
 const CH={busy:false,note:'',live:'',material:'PLA',log:[]};
 function chat(t){CH.log.push({who:'you',text:t||'(attachment)',at:Date.now()/1000|0});CH.busy=true;CH.note='Printer Spirit is thinking';
   const s=status(),ans=/camera|photo|picture|กล้อง|รูป|ภาพ/i.test(t)?'Here is the bed right now: one part in the middle, nothing loose. (Demo: the picture is drawn, not from a camera.)':
@@ -71,6 +79,7 @@ window.fetch=async(u,o={})=>{const url=String(u&&u.url||u);if(!url.startsWith('/
     if(p=='/api/process')return real('/demo-process.json');
     if(p=='/api/inventory')return J(INV());
     if(p=='/api/history')return J(HIS());
+    if(p=='/api/orders')return J(ORDS());
     if(p=='/api/recent')return J(REC());
     if(p=='/api/models')return J(await MOD(q.get('q')||'',q.get('sort')||'',+q.get('page')||0));
     if(p=='/api/chat')return J(CH);
