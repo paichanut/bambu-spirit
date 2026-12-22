@@ -451,7 +451,7 @@ dialog::backdrop{background:#0009}
   <label class="ck"><input type="checkbox" id="sdbed">I looked at this picture: the bed is empty</label>
   <label class="ck"><input type="checkbox" id="sdplate"><span id="sdpl"></span></label>
   <h3>Options</h3>
-  <label class="ck"><input type="checkbox" id="sdtl">Timelapse</label>
+  <label class="ck"><input type="checkbox" id="sdtl" checked>Timelapse</label>
   <label class="ck"><input type="checkbox" id="sdlv">Bed levelling</label>
   <h3>Wake Up &amp; Ready</h3>
   <p class="dim" style="margin:0 0 8px">Say when the print must be finished. The AMS dries first; the print starts by itself once the AMS humidity is at the drying limit, and at the latest in time to be finished, whatever the humidity is then. It starts with nobody here: leave the bed empty and the plate on.</p>
@@ -514,7 +514,7 @@ function drawSettings(s){const c=s.set||{},d=c.detectors||{},w=c.switches||{};
   if(lr)block('s5',s.layer_report,()=>[sw('Report every layer','With a photo, while printing. Off: every 15 minutes',s.layer_report,'layerreport')]);
   const y=s.auto_dry;$('s4box').hidden=!y;
   if(y)block('s4',y,()=>[sw('Dry automatically','Starts by itself when the AMS is too humid',y.on,'autodry'),pick('Start when humidity is over','Checked every 5 minutes',y.limit,y.limits.filter(n=>n>y.target).map(n=>[n,n+'%']),'drylimit'),pick('Stop when humidity is down to','Only a drying that started by itself',y.target,y.targets.filter(n=>n<y.limit).map(n=>[n,n+'%']),'drytarget'),setrow('Drying program','The same for every filament',el('b',{textContent:y.filament+', '+y.temp+' °C, '+y.hours+' h'}))]);
-  block('s3',[c.ams_insert,c.ams_powerup,c.ams_remain,c.record,c.timelapse],()=>[sw('Read tag when a spool goes in','',c.ams_insert,'amsread','insert'),sw('Read tags at power on','',c.ams_powerup,'amsread','powerup'),sw('Estimate filament left','Bambu spools only',c.ams_remain,'amsread','remain'),sw('Record video','While printing',c.record,'record'),sw('Timelapse','',c.timelapse,'timelapse')]);
+  block('s3',[c.ams_insert,c.ams_powerup,c.ams_remain,c.record,c.timelapse],()=>[sw('Read tag when a spool goes in','',c.ams_insert,'amsread','insert'),sw('Read tags at power on','',c.ams_powerup,'amsread','powerup'),sw('Estimate filament left','Bambu spools only',c.ams_remain,'amsread','remain'),sw('Record video','While printing',c.record,'record'),el('p',{className:'dim',textContent:'Timelapse: this printer has no switch for it. It is chosen for each print in the send dialog, where it is ticked already.'})]);
 }
 function edit(slot,a){$('dt').textContent='Filament in '+(slot=='EXT'?'the external holder':slot);
   $('dm').replaceChildren(...MATS.filter(m=>m!='TPU'||slot=='EXT').map(m=>el('option',{textContent:m,selected:!!a&&a.type==m})));
@@ -930,7 +930,7 @@ $('vprint').onclick=async()=>{const j=jobNow;if(!j||!j.plan)return;const p=j.pla
       ...ams.map(a=>el('option',{value:a.slot,textContent:a.slot+' · '+(a.type||'empty')+(a.color?' · #'+a.color.slice(0,6):'')+(a.type&&a.type!=f.type?' (not '+f.type+')':'')})),el('option',{value:'EXT',textContent:'External spool'}));
     const sq=el('span',{className:'sq'});s.onchange=()=>{const a=ams.find(x=>x.slot==s.value);sq.style.background=a&&a.color?'#'+a.color.slice(0,6):'none'};
     return el('div',{className:'fil'},sq,el('span',{textContent:'Filament '+f.filament+': '+f.type+' (the slot\'s colour is what gets printed)'}),s)}));
-  for(const i of ['sdbed','sdplate','sdtl','sdlv'])$(i).checked=false;$('sdbed').disabled=true;
+  for(const i of ['sdbed','sdplate','sdtl','sdlv'])$(i).checked=i=='sdtl';$('sdbed').disabled=true;
   $('sdpl').textContent='The '+p.build_plate+' is on the bed';$('sdcamt').textContent='Getting a camera picture';$('sdcam').removeAttribute('src');
   $('sd').showModal();
   try{const r=await fetch('/api/frame');if(!r.ok)throw 0;if(sdCam)URL.revokeObjectURL(sdCam);sdCam=URL.createObjectURL(await r.blob());$('sdcam').src=sdCam;

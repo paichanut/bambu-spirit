@@ -1433,7 +1433,7 @@ class Jobs:
                 j['state'] = 'starting'
                 self._save(j)
         cmd = [sys.executable, os.path.join(HERE, '..', 'bambu_api', 'bambu.py'), 'send', j['file'], '--plate', str(j['plate']),
-               '--ams-map', ','.join(str(x) for x in m)] + (['--timelapse'] if d.get('timelapse') is True else []) \
+               '--ams-map', ','.join(str(x) for x in m)] + ([] if d.get('timelapse') is False else ['--timelapse']) \
             + (['--bed-level'] if d.get('bed_level') is True else []) + (['--dry-run'] if dry else ['--yes'])
         try:
             r = subprocess.run(cmd, capture_output=True, encoding='utf-8', errors='replace', timeout=600, stdin=subprocess.DEVNULL,
@@ -2072,7 +2072,7 @@ V1 = {
   'GET /api/v1/jobs': 'jobs, newest first',
   'GET /api/v1/jobs/<id>': 'state (slicing, ready, failed, sent) and the plan: time, grams, build plate, filaments, matching AMS slots',
   'POST /api/v1/jobs/<id>/start': 'control key only. JSON {"slots": {"1": "A1"}, "bed_clear": true, "build_plate": "<from the plan>"} '
-                                  'starts the print. Optional "timelapse": true, "bed_level": true, "dry_run": true (checks only)',
+                                  'starts the print, with a timelapse. Optional "timelapse": false, "bed_level": true, "dry_run": true (checks only)',
   'DELETE /api/v1/jobs/<id>': 'control key only. Forgets the job and its files here; a print already sent is not touched'}}
 V1_ACTIONS = {
  'any time': {
@@ -2080,7 +2080,7 @@ V1_ACTIONS = {
   'pause': '', 'resume': '', 'stop': '(cannot be undone: a stopped print cannot resume)',
   'fan': 'part|aux|chamber:0..100 in steps of 10', 'duct': 'mode number from status.live.ducts',
   'switch': '<name from status.set.switches>:on|off', 'detector': 'plate:on|off, or <name>:off|low|medium|high',
-  'door': '0|1|2', 'heatguard': 'on | off', 'purify': '0|1|2', 'record': 'on | off', 'timelapse': 'on | off',
+  'door': '0|1|2', 'heatguard': 'on | off', 'purify': '0|1|2', 'record': 'on | off', 'timelapse': 'on | off (the P2S refuses it: choose timelapse per print, in start)',
   'amsread': 'insert|powerup|remain:on|off', 'clearerror': '', 'skip': 'object ids, comma separated (during a print)',
   'dry': 'on | off (AMS drying; on only while not printing)',
   'autodry': 'on | off (automatic drying when the humidity is over the limit)',
