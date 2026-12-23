@@ -297,11 +297,13 @@ dialog::backdrop{background:#0009}
 
   <div id="device">
   <div class="tab" id="watch">
-    <section><div class="ph"><span>Camera</span><span class="dim" id="pat"></span><button id="live">Live</button></div>
-      <div id="cam"><img id="photo" alt="Picture from the printer camera"></div></section>
+    <section><div class="ph"><span>Camera</span><span class="dim" id="pat"></span><button id="bedchk">Bed empty?</button><button id="live">Live</button></div>
+      <div id="cam"><img id="photo" alt="Picture from the printer camera"></div>
+      <div class="dim" id="bedmsg" role="status" hidden></div></section>
     <section><div class="ph"><span>Printing progress</span><span id="state" class="st"></span></div>
       <div class="pb" id="prog">
       <p id="job"></p>
+      <p id="bedck" hidden></p>
       <div class="top"><span id="pct" class="num"></span><span id="eta" class="num"></span></div>
       <progress id="bar" max="100" value="0" aria-label="Progress"></progress>
       <dl><div><dt>Layer</dt><dd id="layer"></dd></div><div class="m-only"><dt>Nozzle</dt><dd id="noz"></dd></div><div class="m-only"><dt>Bed</dt><dd id="bed"></dd></div><div class="m-only"><dt>Chamber</dt><dd id="cha"></dd></div></dl>
@@ -447,7 +449,7 @@ dialog::backdrop{background:#0009}
   <div class="tab" id="settings" hidden><div class="cols">
     <section><div class="ph"><span>Watching the print</span></div><div class="pb" id="s1"></div></section>
     <section><div class="ph"><span>Printer</span></div><div class="pb" id="s2"></div></section>
-    <section id="s5box" hidden><div class="ph"><span>Telegram reports</span></div><div class="pb" id="s5"></div></section>
+    <section id="s5box" hidden><div class="ph"><span>Reports and bed check</span></div><div class="pb" id="s5"></div></section>
     <section id="s4box" hidden><div class="ph"><span>AMS drying</span></div><div class="pb" id="s4"></div></section>
     <section><div class="ph"><span>AMS and camera</span></div><div class="pb" id="s3"></div></section>
     <section><div class="ph"><span>Printer setup</span><span class="dim" id="pscon"></span></div><div class="pb" id="ps">
@@ -535,7 +537,7 @@ function drawSettings(s){const c=s.set||{},d=c.detectors||{},w=c.switches||{};
   block('s1',[d,c.plate_check],()=>[...det('spaghetti','Spaghetti','Stops when the print comes loose'),...det('pileup','Waste chute','Stops when purged filament piles up'),...det('clump','Nozzle clump','Stops when filament sticks to the nozzle'),...det('airprint','Printing in air','Stops when no filament comes out'),sw('Plate type check','Checks the plate marker before a print',c.plate_check,'detector','plate')]);
   block('s2',[w,c.door,c.heat_guard,c.purify],()=>[...('door' in c?[pick('When the front door opens','During a print',c.door,[[0,'Do nothing'],[1,'Warn'],[2,'Pause']],'door')]:[]),...swi('recovery','Step loss recovery','Carries on after a bump'),...swi('refill','Automatic refill','Switches to the same filament in another slot'),...swi('tangle','Tangle check','Pauses when the spool is stuck'),...swi('blob','Nozzle blob check',''),...swi('sound','Sounds',''),...('heat_guard' in c?[sw('Idle heating guard','Turns heaters off when left on',c.heat_guard,'heatguard')]:[]),...('purify' in c?[pick('Clean the air after a print','',c.purify,[[0,'Off'],[1,'Inside'],[2,'To outside']],'purify')]:[])]);
   const lr='layer_report' in s;$('s5box').hidden=!lr;
-  if(lr)block('s5',s.layer_report,()=>[sw('Report every layer','With a photo, while printing. Off: every 15 minutes',s.layer_report,'layerreport')]);
+  if(lr)block('s5',[s.layer_report,s.bed_check&&s.bed_check.on],()=>[sw('Report every layer','With a photo, while printing. Off: every 15 minutes',s.layer_report,'layerreport'),...(s.bed_check?[sw('Check the bed after a print','Hermes looks at the camera every 15 minutes until the part is gone, then stops until the next print',s.bed_check.on,'bedcheck')]:[])]);
   const y=s.auto_dry;$('s4box').hidden=!y;
   if(y)block('s4',y,()=>[sw('Dry automatically','Starts by itself when the AMS is too humid',y.on,'autodry'),pick('Start when humidity is over','Checked every 5 minutes',y.limit,y.limits.filter(n=>n>y.target).map(n=>[n,n+'%']),'drylimit'),pick('Stop when humidity is down to','Only a drying that started by itself',y.target,y.targets.filter(n=>n<y.limit).map(n=>[n,n+'%']),'drytarget'),setrow('Drying program','The same for every filament',el('b',{textContent:y.filament+', '+y.temp+' °C, '+y.hours+' h'}))]);
   block('s3',[c.ams_insert,c.ams_powerup,c.ams_remain,c.record,c.timelapse],()=>[sw('Read tag when a spool goes in','',c.ams_insert,'amsread','insert'),sw('Read tags at power on','',c.ams_powerup,'amsread','powerup'),sw('Estimate filament left','Bambu spools only',c.ams_remain,'amsread','remain'),sw('Record video','While printing',c.record,'record'),el('p',{className:'dim',textContent:'Timelapse: this printer has no switch for it. It is chosen for each print in the send dialog, where it is ticked already.'})]);
@@ -572,6 +574,9 @@ function draw(s){
   block('strip',slots,()=>slots.map(a=>el('span',{className:a.active?'on':''},paint(el('i'),a),a.slot+' '+(a.empty?'empty':a.type||'?')+(a.active?', in use':''))));
   amsInv();block('spools',[slots,L.loaded,ainvN],()=>[...slots,{slot:'EXT',ext:true}].map(a=>el('div',{className:'spool'+(a.slot==L.loaded?' on':'')},paint(el('div',{className:'col'}),a),el('div',{className:'in'},el('b',{textContent:a.ext?'External':a.slot+(a.empty?'':' '+(a.type||''))}),el('div',{className:'dim sub',textContent:a.slot==L.loaded?'In the nozzle':a.ext?'Holder at the back':a.empty?'Empty':a.name||'Ready'}),...amsLine(a),
     el('div',{className:'acts'},...(a.ext||a.empty?[]:[el('button',{textContent:'Load',data:{act:'load',arg:a.slot,idle:'',ask:'Load '+a.slot+' into the nozzle?'}})]),el('button',{textContent:'Set filament',data:{act:'edit',arg:a.slot,idle:''}}),...(a.ext?[]:[el('button',{textContent:'Read tag',data:{act:'rfid',arg:a.slot,idle:''}})]))))));
+  {const b=s.bed_check,e=$('bedck'),t=b&&b.at?b.at.slice(11,16):'';e.hidden=!b||b.state=='printing'||(!b.on&&b.state=='unknown');
+   if(b){e.textContent=b.state=='clear'?'Bed is empty: ready to print'+(t?' (Hermes looked at '+t+')':''):b.state=='not_empty'?'Still on the bed'+(b.why?': '+b.why:'')+(t?' (looked at '+t+(b.on?', next look within 15 minutes':'')+')':''):'Bed not checked yet: Hermes looks at the camera every 15 minutes';
+    e.style.color=b.state=='clear'?'var(--go)':b.state=='not_empty'?'var(--warn)':'var(--dim)';e.style.fontWeight=b.state=='unknown'?'':'650'}}
   $('hum').textContent=(s.humidity?'Humidity '+s.humidity+'%':'No humidity reading')+(s.dry_left?', drying for another '+dur(s.dry_left):'');
   $('dry').textContent=s.dry_left?'Stop drying':'Dry at 45 °C for 12 h';$('dry').dataset.arg=s.dry_left?'off':'on';
   block('objs',[s.objects,L.skipped],()=>(s.objects||[]).length>1?[el('h3',{textContent:'Objects'}),...s.objects.map(([id,n])=>{const gone=(L.skipped||[]).includes(id);return setrow(n,gone?'Skipped':'',gone?'':el('button',{textContent:'Skip',data:{act:'skip',arg:id,ask:'Stop printing "'+n+'"? The others go on. This cannot be undone.'}}))})]:[]);
@@ -594,6 +599,12 @@ async function tick(){
   if(!document.hidden)timer=setTimeout(tick,wide.matches||DEV.includes(cur)?3000:9000);
 }
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
+// Camera card: asks the PC whether the bed is empty (image maths on a live picture, tools\\bambu_api\\bed_empty.py).
+$('bedchk').onclick=async()=>{const b=$('bedchk'),m=$('bedmsg');b.disabled=true;m.hidden=false;m.textContent='Checking the bed…';
+  try{const r=await fetch('/api/bed');if(!r.ok)throw 0;const d=await r.json();
+    m.textContent=(d.ok?(d.sure?(d.empty?'✅ ':'⛔ '):'⚠️ '):'')+d.msg+(d.ok?' · '+new Date(d.at*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'')}
+  catch(e){m.textContent='Could not check the bed'}
+  b.disabled=false};
 async function liveLoop(){
   while(live&&!document.hidden){
     try{const r=await fetch('/api/frame');if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob());if(!live){URL.revokeObjectURL(u);return}

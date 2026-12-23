@@ -39,6 +39,8 @@ PORT = 8791
 CONF = os.environ.get('HANDY_CONF') or os.path.join(os.path.expanduser('~'), '.pai_handy.json')   # HANDY_CONF: for tests
 CAP = os.path.join(bambu.ROOT, 'captures')
 NOLAYER = os.path.join(CAP, 'no_layer_updates.flag')    # present = no Telegram report at every layer
+NOBED = os.path.join(CAP, 'no_bed_check.flag')          # present = no bed check after a print (printer_watch_api.py)
+WATCH_STATE = os.path.join(CAP, 'watch_api_state.json')  # what the watcher knows, with the bed verdict
 KEYS = os.path.splitext(CONF)[0] + '_keys.json'        # API keys for /api/v1, hashes only
 JOBS_DIR = os.path.join(os.path.dirname(CONF), '.pai_handy_run', 'jobs')      # uploads for /api/v1/jobs, on this PC
 SLICER = os.path.join(bambu.ROOT, '.agents', 'skills', 'bambu-studio-ai', 'scripts', 'slice.py')
@@ -1894,7 +1896,7 @@ class Printer:
         out.update(online=age < 150, age=int(age), light=(s.get('lights') or {}).get('chamber_light') == 'on',
                    humidity=int(float(u.get('humidity_raw') or 0)) or None, dry_left=int(u.get('dry_time') or 0),
                    control=not self._signed(p), live=commands.extras(p), set=commands.settings(p), objects=self._objects(s.get('job')), auto_dry=self.auto_dry(),
-                   layer_report=not os.path.exists(NOLAYER))
+                   layer_report=not os.path.exists(NOLAYER), bed_check=self.bed_check(s.get('state')))
         out['codes'] = [{'code': c, 'text': code_text(c)} for c in list(s.get('hms') or []) + ([s['print_error']] if s.get('print_error') else [])]
         return out
 
@@ -1909,9 +1911,35 @@ class Printer:
 
     dry_set = (0, None)
 
+    bed_seen = (0, None)
+
+    def bed_check(self, gstate):
+        """Is the bed empty after the last print? The watcher (every 15 minutes) lets Hermes look at the camera until it is;
+        after that nothing is checked until the next print ends. state: clear | not_empty | unknown | printing."""
+        at, w = self.bed_seen
+        if time.time() - at > 10:
+            try:
+                with open(WATCH_STATE, encoding='utf-8-sig') as f:
+                    w = json.load(f)
+            except (OSError, ValueError):
+                w = None                  # no watcher on this PC: the page shows no bed line and no switch
+            Printer.bed_seen = (time.time(), w)
+        if w is None:
+            return None
+        out = {'on': not os.path.exists(NOBED), 'state': 'unknown', 'at': '', 'why': ''}
+        g = (gstate or '').upper()
+        if g in ('RUNNING', 'PREPARE', 'SLICING', 'PAUSE'):
+            out['state'] = 'printing'
+        elif g in ('FINISH', 'FAILED') and (w or {}).get('state') in ('FINISHED', 'STOPPED') and w.get('bed') in ('clear', 'not_empty'):
+            out.update(state=w['bed'], at=str(w.get('bed_at') or '')[:16], why=str(w.get('bed_why') or '')[:120])
+        out['ready'] = out['state'] == 'clear'
+        return out
+
     @staticmethod
-    def set_layer_report(arg):
-        """Telegram report at every layer (printer_watch_api.py reads the flag). Only a file on this PC."""
+    def set_layer_report(arg, flag=None):
+        """Telegram report at every layer, or (flag=NOBED) the bed check after a print: printer_watch_api.py reads the flag.
+        Only a file on this PC."""
+        NOLAYER = flag or globals()['NOLAYER']
         try:
             if arg == 'on':
                 if os.path.exists(NOLAYER):
@@ -1975,6 +2003,8 @@ class Printer:
             return self.set_dry(act, arg)
         if act == 'layerreport':
             return self.set_layer_report(arg)
+        if act == 'bedcheck':
+            return self.set_layer_report(arg, NOBED)
         if not v.get('online'):
             return False, 'Cannot reach the printer'
         if not v['control']:
@@ -2074,6 +2104,49 @@ class Camera:
             time.sleep(2)
 
 
+def bed_blocks(pic, n=30):
+    """The plate in the camera picture, cut into 30 px squares -> (squares with sharp edges, squares that are not green,
+    squares in all). An empty green plate in daylight gives 0 and 0; the lid and five keycaps of 2026-12-23 gave 20 and 51,
+    which the whole-plate shares of bed_empty.py still called empty."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    import bed_empty
+    im = Image.open(io.BytesIO(pic)).convert('RGB').resize((1920, 1080))
+    mask = Image.new('L', im.size, 0)
+    ImageDraw.Draw(mask).polygon(bed_empty.PLATE, fill=255)
+    m = np.asarray(mask) > 0
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(2))).astype(float)
+    gy, gx = np.gradient(a.mean(axis=2))
+    edge, other = np.hypot(gx, gy) > 8, ~(a[..., 1] > a[..., 0] * 1.08)
+    h, w = (m.shape[0] // n) * n, (m.shape[1] // n) * n
+    sq = lambda x: x[:h, :w].reshape(h // n, n, w // n, n).mean(axis=(1, 3))
+    inside = sq(m) >= 0.95
+    return int((sq(edge)[inside] > 0.25).sum()), int((sq(other)[inside] > 0.6).sum()), int(inside.sum())
+
+
+BED_MAX_SQUARES = 2       # more squares than this with edges, or not green: not called empty
+
+
+def bed_check(pic, v):
+    """Is the build plate empty? Plain image maths on the live camera picture, no LLM. Made for the view after a print:
+    bed lowered, green plate in, light enough to see green. "empty" is true only when the printer is idle and almost no
+    square of the plate shows an edge or another colour; anything else (a part, a dark picture, another plate) is not
+    called empty. A person or Claude still looks at the picture before a print is sent."""
+    out = {'ok': False, 'at': int(time.time()), 'state': v.get('state'), 'online': bool(v.get('online'))}
+    if not pic:
+        return dict(out, msg='No live picture from the camera')
+    try:
+        e, o, n = bed_blocks(pic)
+    except Exception as x:
+        return dict(out, msg='The picture could not be checked: %s' % bambu.redact(x))
+    looks = e <= BED_MAX_SQUARES and o <= BED_MAX_SQUARES
+    sure = v.get('state') in ('IDLE', 'FINISH', 'FAILED')
+    msg = ('The printer is busy (%s): the bed is not where this check needs it' % v.get('state') if not sure else
+           'The bed looks empty' if looks else
+           'Not empty, or the picture is too dark to tell: look at the camera picture')
+    return dict(out, ok=True, empty=looks and sure, looks_empty=looks, sure=sure, squares={'edges': e, 'not_green': o, 'all': n, 'limit': BED_MAX_SQUARES}, msg=msg)
+
+
 # ---------------------------------------------------------------- web
 STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/manifest.json': ('manifest.json', 'application/manifest+json'),
           '/icon.png': ('icon.png', 'image/png'), '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
@@ -2094,6 +2167,8 @@ V1 = {
   'GET /api/v1/ams': 'AMS slots, humidity, drying time left',
   'GET /api/v1/photo': 'newest stored camera picture (image)',
   'GET /api/v1/frame': 'live camera picture (JPEG, can take up to 12 s)',
+  'GET /api/v1/bed': 'is the bed empty? {"empty": true|false, "sure": ..., "msg": ...} from the live camera picture (image maths, up to 12 s). '
+                     '"empty" is true only when the printer is idle and the green plate shows nothing on it. Still look at /api/v1/frame before a print.',
   'GET /api/v1/actions': 'what POST /api/v1/do accepts',
   'POST /api/v1/do': 'control key only. JSON body {"act": "...", "arg": "..."} -> {"ok": true|false, "msg": "..."}',
   'POST /api/v1/jobs?name=<file>': 'control key only. Body = the file itself (up to 100 MB). A sliced .gcode.3mf is kept as it is; '
@@ -2124,6 +2199,7 @@ V1_ACTIONS = {
   'dry': 'on | off (AMS drying; on only while not printing)',
   'autodry': 'on | off (automatic drying when the humidity is over the limit)',
   'layerreport': 'on | off (Telegram report with photo at every layer; off = every 15 minutes)',
+  'bedcheck': 'on | off (after a print Hermes looks at the camera every 15 minutes until the bed is empty; the status then has bed_check.ready true)',
   'drylimit': '20 to 50 (% humidity; over it, drying starts by itself)',
   'drytarget': '10 to 45, under drylimit (% humidity; a drying that started by itself stops there)'},
  'only while no print runs': {
@@ -2303,6 +2379,8 @@ class Web(BaseHTTPRequestHandler):
             if path == '/api/v1/frame':
                 pic = self.frame()
                 return self.out(200, pic, 'image/jpeg') if pic else self.out(503, {'ok': False, 'msg': 'No live picture'})
+            if path == '/api/v1/bed':
+                return self.out(200, bed_check(self.frame(), PRINTER.view()))
             if path == '/api/v1/actions':
                 return self.out(200, dict(V1_ACTIONS, control=bool(k.get('control'))))
         elif path == '/api/v1/orders':        # a shop platform (or a script) hands in an order
@@ -2393,6 +2471,8 @@ class Web(BaseHTTPRequestHandler):
         if path == '/api/frame':
             pic = self.frame()
             return self.out(200, pic, 'image/jpeg') if pic else self.out(503, {'msg': 'No live picture'})
+        if path == '/api/bed':                # Camera card: is the bed empty?
+            return self.out(200, bed_check(self.frame(), PRINTER.view()))
         if path == '/api/photo':
             ph = PHOTO.now
             if ph:

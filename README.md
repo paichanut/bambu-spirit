@@ -63,6 +63,10 @@ No licence has been chosen yet.
   picture, model files; that folder is not part of this repository). The tab shows what to print, opens the model in
   Prepare, and compares the AMS plan with the spools in the printer: keep, swap or load. A new order calls
   `notify-line-telegram.ps1` once, without the customer's name. No shop platform is connected here; it only takes orders.
+- **Bed check**: after a print a watcher script can let Hermes look at the camera every 15 minutes until the bed is empty,
+  then stop until the next print ends. It writes `bed` (clear / not_empty) into `captures\watch_api_state.json`; the Device
+  tab then says whether the bed is ready, the status has `bed_check.ready`, and Settings has the switch. The watcher script
+  is not part of this repository; without that file the page shows nothing about the bed.
 - **API**: `/api/v1` (status, camera frame, control with a control key, print jobs with slicing). `GET /api/v1` lists it.
 - **Chat**: questions go to `hermes chat` on the PC with the printer status in front; it answers, it does not act.
 

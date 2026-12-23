@@ -33,7 +33,7 @@ function status(){const sec=(Date.now()-T0)/1000,pct=Math.min(99,37+Math.floor(s
     speed:S.speed,nozzle:'220/220',bed:'55/55',ams:AMS.map(([slot,type,color],i)=>({slot,index:i,type,color,remain:-1,name:'',active:i==0})),hms:[],print_error:null,online:true,age:1,light:S.light,
     humidity:22,dry_left:S.dry,control:true,live:{fans:{part:100,aux:30},duct:0,ducts:[0,1],chamber:31,door_open:false,nozzle_size:'0.4',usb:true,wifi:'-52dBm',loaded:'A1',skipped:[]},
     set:{switches:S.sw,detectors:{spaghetti:{on:true,level:'medium'},pileup:{on:true,level:'medium'},clump:{on:true,level:'medium'}},plate_check:true,record:true,timelapse:true,ams_insert:true,ams_powerup:false,ams_remain:true,door:1,heat_guard:true,purify:1},
-    objects:[['1','Benchy'],['2','Name tag']],auto_dry:{on:S.auto.on,limit:S.auto.limit,target:S.auto.target,limits:Array.from({length:31},(_,i)=>i+20),targets:Array.from({length:36},(_,i)=>i+10),filament:'PLA',temp:45,hours:12},layer_report:S.layers,photo_at:Math.floor(T0/1000)}}
+    objects:[['1','Benchy'],['2','Name tag']],auto_dry:{on:S.auto.on,limit:S.auto.limit,target:S.auto.target,limits:Array.from({length:31},(_,i)=>i+20),targets:Array.from({length:36},(_,i)=>i+10),filament:'PLA',temp:45,hours:12},layer_report:S.layers,bed_check:{on:true,state:'printing',at:'',why:'',ready:false},photo_at:Math.floor(T0/1000)}}
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
 const JOB={id:'de0de0de0de0',name:'3DBenchy.stl',state:'ready',error:null,plate:1,sliced_here:true,options:{material:'PLA',quality:'standard'},log:'',uploaded:day(0)+' 09:12',
   sliced_with:{layer_height_mm:0.2,process_profile:'0.20mm Standard @BBL P2S',filament_profiles:['Generic PLA @BBL P2S'],changed:{sparse_infill_density:'20%'},warnings:[]},
